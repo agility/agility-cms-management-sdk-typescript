@@ -127,7 +127,7 @@ export interface ExperienceRuleSave {
 
 /**
  * The body of `saveExperience`. The API's save replaces the whole experience: a left-out `priority` becomes 0 and
- * a left-out variant is removed. To change one, read it, change the fields and send them all (`experienceID` set).
+ * a left-out variant is removed. To change one, use `updateExperience`, which reads it and sends every field.
  */
 export interface ExperienceSaveRequest {
     /** Set to change an experience; leave out (or below 1) to add one, which starts as a draft. */
@@ -161,6 +161,14 @@ export interface ExperienceSaveRequest {
     /** Visibility: the whole list, in the order to try them; at most 10. */
     rules?: ExperienceRuleSave[];
 }
+
+/**
+ * What `updateExperience` changes: any field of `ExperienceSaveRequest` except `experienceID`. A field you leave out
+ * (or set to `undefined`) keeps its current value. `null` clears a field that allows it (`description`, `startDate`,
+ * `endDate`, `campaignID`, `conversionKey`, `controlWeight`, `baselineContentID`, `pageID`, `zoneName`). `variants`
+ * and `rules`, when sent, replace the whole list.
+ */
+export type ExperienceUpdate = Partial<Omit<ExperienceSaveRequest, "experienceID">>;
 
 /** A running (active or paused) experience that blocks a target. */
 export interface ExperienceConflict {

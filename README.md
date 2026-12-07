@@ -230,7 +230,7 @@ console.log('Content retrieved:', contentItem.fields.title);
 
 `client.personalizationMethods` covers audiences, experiences (personalizations, A/B tests and visibility rules), campaigns and results. It is for instances on the new data model with personalization turned on: the routes exist on API v2 only, so the methods always send v2, and on a Classic instance they throw `NewDataModelRequiredError` before sending anything. Reads need membership of the instance, writes need the Manage permission.
 
-- Experiences: `listExperiences` (filters, search, sort, `skip`/`take`, `typeCounts`), `iterateExperiences`, `getAllExperiences`, `getExperience`, `getExperienceConflicts`, `saveExperience`, `startExperience` (also resumes a paused one), `pauseExperience`, `endExperience`, `promoteExperience`, `deleteExperience`
+- Experiences: `listExperiences` (filters, search, sort, `skip`/`take`, `typeCounts`), `iterateExperiences`, `getAllExperiences`, `getExperience`, `getExperienceConflicts`, `saveExperience`, `updateExperience` (changes some fields and keeps the rest), `startExperience` (also resumes a paused one), `pauseExperience`, `endExperience`, `promoteExperience`, `deleteExperience`
 - Results: `getExperienceResults`, `getExperienceConversionKeys`, `getExperiencesSummary`, `getPageEngagement`, `getItemEngagement`
 - Audiences: `listAudiences`, `getAudience`, `saveAudience`, `deleteAudience`
 - Campaigns: `listCampaigns`, `getCampaign`, `saveCampaign`, `deleteCampaign`
@@ -283,7 +283,11 @@ if (blockers.length === 0) {
   }
 }
 
-// 5. Later: the results, per arm.
+// 5. Change one thing about it. `updateExperience` keeps every field you don't name (priority, variants, dates);
+//    `saveExperience` would reset them. A null clears a field that allows it.
+await client.personalizationMethods.updateExperience(guid, test.experienceID, { name: 'Headline test, round 2', description: null });
+
+// 6. Later: the results, per arm.
 const results = await client.personalizationMethods.getExperienceResults(guid, test.experienceID);
 for (const arm of results.arms) console.log(arm.variantKey, arm.visitors, arm.conversions);
 ```

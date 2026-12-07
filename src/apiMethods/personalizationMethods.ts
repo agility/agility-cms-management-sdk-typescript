@@ -4,7 +4,7 @@ import {
     Audience, AudienceDeleted, AudienceSaveRequest, Campaign, CampaignDeleted, CampaignSaveRequest, Engagement,
     Experience, ExperienceConflict, ExperienceConflictQuery, ExperienceConversionKeys, ExperienceDeleted,
     ExperienceListFilters, ExperiencePage, ExperienceResults, ExperienceResultsQuery, ExperienceSaveRequest,
-    ExperiencesManifest, ExperiencesSummary, ResultsWindow
+    ExperienceUpdate, ExperiencesManifest, ExperiencesSummary, ResultsWindow, VisibilityAction
 } from "../models/personalization";
 import { buildQueryString } from "../util/queryString";
 import { ClientInstance } from "./clientInstance";
@@ -192,14 +192,65 @@ export class PersonalizationMethods {
      *
      * Drafts can always be saved, even when a running experience holds the target; only `startExperience` checks.
      * The save replaces the whole experience (a left-out `priority` becomes 0 and a left-out variant is removed),
-     * so to change one, read it with `getExperience` and send every field. `variants` and `rules` are the whole list
-     * (at most 10), and variants are named by `variantKey` (they must exist on the item or page: save them with
+     * so to change an existing one use `updateExperience`, which keeps the fields you don't name. `variants` and `rules`
+     * are the whole list (at most 10), and variants are named by `variantKey` (they must exist on the item or page: save them with
      * `saveContentItem` or `savePage` first). Once started, `referenceKey`, `type` and `baselineContentID` can't
      * change, an experiment's variants, weights and `controlWeight` are locked and its `trafficPercent` can only go
      * up. An ended experience can't change. 409 (`ConflictError`) when the name or key is taken or the experience has ended.
      */
     async saveExperience(guid: string, experience: ExperienceSaveRequest): Promise<Experience> {
         return await this.post<Experience>(guid, `experiences`, experience, `Unable to save the experience.`);
+    }
+
+    /**
+     * Changes some fields of an experience and leaves the rest as they are, and returns it as saved. Needs Manage.
+     * Use this instead of `saveExperience` to change one: `saveExperience` replaces the whole experience, so a
+     * field you leave out is reset (a missing `priority` becomes 0, a missing variant is removed).
+     *
+     * It reads the experience with `getExperience`, lays `changes` over it into a full `ExperienceSaveRequest`, and
+     * posts that with `saveExperience`. A field that is not in `changes` (or is `undefined`) keeps its current value.
+     * `null` clears `description`, `startDate`, `endDate`, `campaignID`, `conversionKey`, `controlWeight`,
+     * `baselineContentID`, `pageID` or `zoneName`. `variants` and `rules`, when you send them, replace the whole
+     * list, so send every variant or rule you want to keep. A page experience (`target: "page"`) stays one.
+     *
+     * The same API limits apply as on `saveExperience`: once started, `referenceKey`, `type` and `baselineContentID`
+     * can't change, an experiment's variants, weights and `controlWeight` are locked and its `trafficPercent` can
+     * only go up; an ended experience can't change. `ConflictError` (409) and `BadRequestError` (400) come from the
+     * save, `NotFoundError` (404) from the read when the experience doesn't exist.
+     *
+     * The read and the save are two requests, and the API has no version or ETag check on an experience save. A
+     * change made by someone else between them is overwritten by the save. Fine for one-off edits; if several
+     * people or jobs edit the same experience at once, serialise them yourself.
+     *
+     * @param changes The fields to change. `experienceID` isn't part of it: the experience is the one in `experienceID`.
+     */
+    async updateExperience(guid: string, experienceID: number, changes: ExperienceUpdate): Promise<Experience> {
+        const current = await this.getExperience(guid, experienceID);
+        const merged: ExperienceSaveRequest = {
+            experienceID: current.experienceID,
+            name: current.name,
+            referenceKey: current.referenceKey,
+            description: current.description ?? null,
+            type: current.type as ExperienceSaveRequest["type"],
+            target: (current.targetType ?? undefined) as ExperienceSaveRequest["target"],
+            priority: current.priority,
+            startDate: current.startDate ?? null,
+            endDate: current.endDate ?? null,
+            trafficPercent: current.trafficPercent,
+            controlWeight: current.controlWeight ?? null,
+            baselineContentID: current.baselineContentID ?? null,
+            pageID: current.pageID ?? null,
+            zoneName: current.zoneName ?? null,
+            campaignID: current.campaignID ?? null,
+            conversionKey: current.conversionKey ?? null,
+            variants: (current.variants ?? []).map(v => ({ variantKey: v.variantKey, name: v.name ?? null, audienceID: v.audienceID ?? null, weight: v.weight ?? null })),
+            rules: (current.rules ?? []).map(r => ({ audienceID: r.audienceID, action: (r.action ?? "show") as VisibilityAction })),
+        };
+        for (const [key, value] of Object.entries(changes ?? {})) {
+            if (value !== undefined) (merged as Record<string, unknown>)[key] = value;
+        }
+        merged.experienceID = current.experienceID;
+        return await this.saveExperience(guid, merged);
     }
 
     /**

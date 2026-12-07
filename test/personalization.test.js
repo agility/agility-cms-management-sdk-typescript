@@ -2,7 +2,7 @@
 const { test, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
-const { ApiClient, Exception, ConflictError, BadRequestError, PermissionDeniedError, NewDataModelRequiredError } = require("../dist");
+const { ApiClient, Exception, ConflictError, BadRequestError, NotFoundError, PermissionDeniedError, NewDataModelRequiredError } = require("../dist");
 
 let server;
 let baseUrl;
@@ -214,4 +214,85 @@ test("when the data model lookup fails the call goes on and the API answers", as
         : { status: 409, body: { message: "This instance is on the classic data model." } });
     await assert.rejects(client().listAudiences(G), ConflictError);
     assert.equal(calls().length, 1);
+});
+
+// --- updateExperience ---
+
+const STORED = {
+    experienceID: 38, name: "Hero test", referenceKey: "hero-test", description: "keep me", type: "experiment", targetType: null, status: "draft",
+    priority: 3, startDate: "2026-12-10T00:00:00Z", endDate: "2026-12-20T00:00:00Z", trafficPercent: 80, controlWeight: 34,
+    baselineContentID: 129, pageID: null, zoneName: null, campaignID: 4, conversionKey: "signup", createdDate: "2026-12-01T00:00:00Z",
+    variants: [
+        { experienceVariantID: 1, contentID: 129, variantKey: "b", name: "B", audienceID: null, weight: 33, sortOrder: 0 },
+        { experienceVariantID: 2, contentID: 129, variantKey: "c", name: null, audienceID: null, weight: 33, sortOrder: 1 },
+    ],
+    rules: [{ experienceRuleID: 9, audienceID: 5, action: null, sortOrder: 0 }],
+};
+const updateAnswer = (r) => {
+    if (r.url.endsWith("/data-model")) return { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } };
+    if (r.method === "GET") return { status: 200, body: STORED };
+    return { status: 200, body: { ...STORED, ...JSON.parse(r.raw) } };
+};
+
+test("updateExperience reads, then posts the merged body: unchanged fields survive, the changed one changes", async () => {
+    answer = updateAnswer;
+    const saved = await client().updateExperience(G, 38, { name: "Renamed" });
+    const sent = calls();
+    assert.equal(sent.length, 2);
+    assert.equal(sent[0].method, "GET");
+    assert.equal(sent[0].url, `${V2}/experiences/38?include=placements`);
+    assert.equal(sent[1].method, "POST");
+    assert.equal(sent[1].url, `${V2}/experiences`);
+    assert.deepEqual(JSON.parse(sent[1].raw), {
+        experienceID: 38, name: "Renamed", referenceKey: "hero-test", description: "keep me", type: "experiment",
+        priority: 3, startDate: "2026-12-10T00:00:00Z", endDate: "2026-12-20T00:00:00Z", trafficPercent: 80, controlWeight: 34,
+        baselineContentID: 129, pageID: null, zoneName: null, campaignID: 4, conversionKey: "signup",
+        variants: [{ variantKey: "b", name: "B", audienceID: null, weight: 33 }, { variantKey: "c", name: null, audienceID: null, weight: 33 }],
+        rules: [{ audienceID: 5, action: "show" }],
+    });
+    assert.equal(saved.name, "Renamed");
+    assert.equal(saved.priority, 3);
+});
+
+test("updateExperience: null clears a nullable field, undefined keeps it, variants replaces the list, experienceID can't move", async () => {
+    answer = updateAnswer;
+    await client().updateExperience(G, 38, { description: null, endDate: null, campaignID: null, conversionKey: null, startDate: undefined, variants: [{ variantKey: "b", weight: 66 }], experienceID: 99 });
+    const body = JSON.parse(calls()[1].raw);
+    assert.equal(body.description, null);
+    assert.equal(body.endDate, null);
+    assert.equal(body.campaignID, null);
+    assert.equal(body.conversionKey, null);
+    assert.equal(body.startDate, "2026-12-10T00:00:00Z");
+    assert.deepEqual(body.variants, [{ variantKey: "b", weight: 66 }]);
+    assert.equal(body.experienceID, 38);
+    assert.equal(body.priority, 3);
+});
+
+test("updateExperience keeps a page experience a page experience", async () => {
+    answer = (r) => (r.method === "GET" && !r.url.endsWith("/data-model")
+        ? { status: 200, body: { ...STORED, targetType: "page", baselineContentID: null, pageID: 14 } } : updateAnswer(r));
+    await client().updateExperience(G, 38, { priority: 1 });
+    const body = JSON.parse(calls()[1].raw);
+    assert.equal(body.target, "page");
+    assert.equal(body.pageID, 14);
+    assert.equal(body.priority, 1);
+});
+
+test("updateExperience: a 404 on the read is a NotFoundError and nothing is saved", async () => {
+    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } } : { status: 404, body: { message: "Experience 38 not found." } });
+    await assert.rejects(client().updateExperience(G, 38, { name: "x" }), NotFoundError);
+    assert.equal(calls().length, 1);
+});
+
+test("updateExperience: a 409 on the save is a ConflictError carrying the API's message", async () => {
+    answer = (r) => (r.method === "POST" && !r.url.endsWith("/data-model")
+        ? { status: 409, body: { message: "An experience named 'Renamed' already exists." } } : updateAnswer(r));
+    await assert.rejects(client().updateExperience(G, 38, { name: "Renamed" }), (err) => err instanceof ConflictError && /already exists/.test(err.message));
+    assert.equal(calls().length, 2);
+});
+
+test("updateExperience: a Classic instance is refused before any request", async () => {
+    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 1, apiVersion: "v1" } } : { status: 200, body: {} });
+    await assert.rejects(client().updateExperience(G, 38, { name: "x" }), NewDataModelRequiredError);
+    assert.equal(calls().length, 0);
 });
