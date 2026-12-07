@@ -26,8 +26,14 @@ export interface UploadFileOptions {
     onProgress?: (progress: UploadProgress) => void;
     /** How many times to send again after a transient failure. Default 2. */
     retries?: number;
-    /** Give up an attempt after this long. Default: no limit. */
+    /** Give up an attempt after this long. Default: no limit. Applies to `asset/upload`; the direct route retries per request. */
     timeoutMs?: number;
+    /** `false` always uses the API's `asset/upload`. Default: go straight to storage when the API offers an upload URL for the instance. */
+    direct?: boolean;
+    /** Direct route: files above this many bytes go in blocks. Default 64 MB. */
+    blockThresholdBytes?: number;
+    /** Direct route: the size of a block. Default 16 MB. */
+    blockSizeBytes?: number;
 }
 
 /** The created media item, plus what was sent. */
@@ -37,8 +43,8 @@ export type UploadedFile = Media & {
     attempts: number;
     durationMs: number;
     /**
-     * How the bytes went: `multipart` through the Management API's `asset/upload` (the only route today). A direct
-     * route to storage will be added when the API offers one; the call stays the same.
+     * How the bytes went: `direct` straight to the instance's storage through an upload URL from the Management
+     * API, or `multipart` through the API's `asset/upload` (when the API doesn't offer the direct route).
      */
-    route: "multipart";
+    route: "direct" | "multipart";
 };

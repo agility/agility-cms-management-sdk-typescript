@@ -4,6 +4,12 @@ All notable changes to `@agility/management-sdk`. The format follows [Keep a Cha
 
 **Major versions follow the Fetch SDK (`@agility/content-fetch`):** 2.x is for instances on the Classic data model, 3.x is for the new data model and also works on Classic. See "Which version to use" in the README.
 
+## [Unreleased]
+
+### Added
+
+- `assetMethods.uploadFile` goes straight to the instance's Azure storage when the Management API offers an upload URL for the instance (`POST media/upload-url`, then `media/upload-url/{id}/complete`): one PUT for a file up to 64 MB, 16 MB blocks above that (`blockThresholdBytes`, `blockSizeBytes`). The API is asked once per instance; where it doesn't offer the route (404, 405, 501 or 503) the file goes through `asset/upload` as before. `UploadFileOptions.direct = false` forces `asset/upload`, and so does `assetGuid` for now. `UploadedFile.route` is now `"direct" | "multipart"`. The call's signature is unchanged.
+
 ## [3.0.0-beta.0] - 2026-12-06
 
 The first version for instances on the new data model. It also works on Classic instances, where it sends the same requests 2.x does after one lookup per instance.

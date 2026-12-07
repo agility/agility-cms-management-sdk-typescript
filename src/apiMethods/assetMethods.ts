@@ -7,6 +7,7 @@ import { assetMediaGrouping } from "../models/assetMediaGrouping";
 import { assetContainer } from "../models/assetContainer";
 import { PreparedUpload, UploadInput, isTransient, prepareUpload } from "./upload";
 import { UploadFileOptions, UploadedFile } from "../models/upload";
+import { DIRECT_BLOCK_SIZE, DIRECT_BLOCK_THRESHOLD, UploadUrlOffer, putToStorage } from "./directUpload";
 
 export class AssetMethods{
     _options!: Options;
@@ -180,8 +181,12 @@ export class AssetMethods{
      * file name comes from the path or the File unless `options.fileName` is given; the content type from
      * `options.contentType`, the Blob, or the file name's extension. A path is streamed from disk on Node 19.8+.
      *
-     * It goes through the Management API's `asset/upload` (multipart), so the largest file is whatever the API
-     * host accepts (see the README). Transient failures (no answer, 429, 502, 503, 504) are sent again up to
+     * Where the bytes go: when the Management API offers an upload URL for the instance (`media/upload-url`), straight
+     * to the instance's Azure storage (one request, or blocks above 64 MB), then a `complete` call creates the media
+     * item. Otherwise through the API's `asset/upload` (multipart). The API is asked once per instance; a 404, 405,
+     * 501 or 503 means "not offered" and the file goes by `asset/upload`. `options.direct = false` always uses
+     * `asset/upload`, and so does `options.assetGuid` (the direct route doesn't take one yet). The result's `route`
+     * says which was used. Transient failures (no answer, 429, 502, 503, 504) are sent again up to
      * `options.retries` times (default 2), waiting 1 s, then 2 s, and so on. A 4xx is thrown at once with the
      * API's message.
      */
@@ -189,12 +194,75 @@ export class AssetMethods{
         const prepared = await prepareUpload(file, options.fileName, options.contentType);
         if (prepared.size === 0) throw new Exception(`Unable to upload ${prepared.fileName}: the file is empty.`);
 
-        // The route is picked here, per instance, so the call's shape never depends on it. Today the API has one:
-        // multipart through `asset/upload`. The planned direct route (the API hands out a write-only storage URL
-        // for one blob, the client PUTs the bytes, then a `complete` call creates the media item; system-overview
-        // plans/media-direct-upload.md, PROD-3578) is added as a second branch once the API has it, chosen by
-        // asking the API whether it offers it, and falling back to multipart when it doesn't.
+        // The route is picked here, per instance, so the call's shape never depends on it (feature detection:
+        // system-overview plans/media-direct-upload.md, PROD-3578).
+        if (options.direct !== false && !options.assetGuid && !this.directUnavailable(guid)) {
+            const offer = await this.requestUploadUrl(guid, prepared, options);
+            if (offer) return await this.uploadDirect(guid, prepared, options, offer);
+        }
         return await this.uploadMultipart(guid, prepared, options);
+    }
+
+    private _noDirect = new Map<string, number>();
+
+    private directUnavailable(guid: string): boolean {
+        const until = this._noDirect.get(guid);
+        if (until === undefined) return false;
+        if (Date.now() > until) { this._noDirect.delete(guid); return false; }
+        return true;
+    }
+
+    /** Asks the API for an upload URL. Null when it doesn't offer one for this instance. */
+    private async requestUploadUrl(guid: string, prepared: PreparedUpload, options: UploadFileOptions): Promise<UploadUrlOffer | null> {
+        const body: any = {
+            fileName: prepared.fileName,
+            folder: normalizeFolder(options.folder),
+            contentType: prepared.contentType,
+            size: prepared.size,
+        };
+        if (options.galleryID != null && options.galleryID > 0) body.groupingID = options.galleryID;
+        if (options.focalX != null) body.focalX = String(options.focalX);
+        if (options.focalY != null) body.focalY = String(options.focalY);
+        try {
+            const resp = await this._clientInstance.executePost("media/upload-url", guid, this._options.token, body);
+            const offer = resp.data as UploadUrlOffer | null;
+            if (!offer || typeof offer.uploadUrl !== "string" || typeof offer.uploadId !== "string") {
+                this._noDirect.set(guid, Date.now() + 10 * 60 * 1000);
+                return null;
+            }
+            return offer;
+        } catch (err: any) {
+            const status = err?.response?.status;
+            if (status === 404 || status === 405 || status === 501 || status === 503) {
+                this._noDirect.set(guid, Date.now() + 10 * 60 * 1000);
+                return null;
+            }
+            throw new Exception(`Unable to upload ${prepared.fileName} (${prepared.size} bytes) to ${normalizeFolder(options.folder)}.`, err as Error);
+        }
+    }
+
+    /** `uploadFile` straight to the instance's storage through the offered URL, then `complete`. */
+    private async uploadDirect(guid: string, prepared: PreparedUpload, options: UploadFileOptions, offer: UploadUrlOffer): Promise<UploadedFile> {
+        const started = Date.now();
+        try {
+            await putToStorage(offer, prepared.blob, {
+                retries: Math.max(0, options.retries ?? 2),
+                blockSize: options.blockSizeBytes ?? DIRECT_BLOCK_SIZE,
+                blockThreshold: options.blockThresholdBytes ?? DIRECT_BLOCK_THRESHOLD,
+                onBytes: options.onProgress ? (loaded) => options.onProgress!({ loaded, total: prepared.size, attempt: 0 }) : undefined,
+            });
+        } catch (err: any) {
+            throw new Exception(`Unable to upload ${prepared.fileName} (${prepared.size} bytes) to ${normalizeFolder(options.folder)}. ${err?.message ?? ""}`.trim());
+        }
+        try {
+            const resp = await this._clientInstance.executePost(`media/upload-url/${encodeURIComponent(offer.uploadId)}/complete`, guid, this._options.token, null);
+            const media = resp.data as Media | null;
+            if (!media) throw new Exception(`Unable to upload ${prepared.fileName}: the API returned no media item.`);
+            return { ...media, uploadedBytes: prepared.size, contentTypeSent: prepared.contentType, attempts: 1, durationMs: Date.now() - started, route: "direct" };
+        } catch (err) {
+            if (err instanceof Exception) throw err;
+            throw new Exception(`Unable to finish the upload of ${prepared.fileName}.`, err as Error);
+        }
     }
 
     /** `uploadFile` through `asset/upload` (multipart through the API host). */
