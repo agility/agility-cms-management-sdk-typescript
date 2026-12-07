@@ -1,23 +1,26 @@
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios';
-import https from 'https';
-import { ManagementApiVersion, Options } from "../models/options";
+import { ManagementApiVersion, Options, RequestEvent } from "../models/options";
 import { CLASSIC_DATA_MODEL, InstanceDataModel, dataModelCacheFor, toInstanceDataModel } from "./dataModel";
 
 export class ClientInstance {
 
     _options: Options
-    _httpsAgent: https.Agent | undefined;
+    _httpsAgent: any;
 
     constructor(options: Options) {
         this._options = options;
-        
-        // Create an HTTPS agent that ignores SSL certificate errors for local development
-        if (process.env.NODE_TLS_REJECT_UNAUTHORIZED === '0') {
+
+        // Local development only: trust any certificate when NODE_TLS_REJECT_UNAUTHORIZED=0. Loaded lazily so a
+        // browser bundle never needs Node's https module.
+        if (typeof process !== "undefined" && process.env?.NODE_TLS_REJECT_UNAUTHORIZED === '0') {
+            // eslint-disable-next-line @typescript-eslint/no-var-requires
+            const https = require('https');
             this._httpsAgent = new https.Agent({
                 rejectUnauthorized: false
             });
         }
     }
+
     /**
      * Figure out the Base Url, which can be overriden using options.baseUrl
      *
@@ -65,12 +68,41 @@ export class ClientInstance {
      * below pass the version `resolveApiVersion` picked.
      */
     getInstance(guid: string, apiVersion: ManagementApiVersion = "v1"): AxiosInstance {
+        return this.observe(this.createInstance(guid, apiVersion), apiVersion);
+    }
+
+    private createInstance(guid: string, apiVersion: ManagementApiVersion): AxiosInstance {
         let instance = axios.create({
             baseURL: this.instanceBaseUrl(guid, apiVersion),
             maxContentLength: Infinity,
             maxBodyLength: Infinity,
-            httpsAgent: this._httpsAgent
+            httpsAgent: this._httpsAgent,
+            timeout: this._options.timeoutMs ?? 0
         })
+        return instance;
+    }
+
+    /** Reports each request to `options.onRequest`, when it is set. */
+    private observe(instance: AxiosInstance, apiVersion: ManagementApiVersion): AxiosInstance {
+        const hook = this._options.onRequest;
+        if (!hook) return instance;
+        const started = new WeakMap<object, number>();
+        const report = (config: any, status: number | undefined) => {
+            if (!config) return;
+            const event: RequestEvent = {
+                method: String(config.method ?? "get").toUpperCase(),
+                url: `${config.baseURL ?? ""}/${config.url ?? ""}`,
+                apiVersion,
+                status,
+                durationMs: Date.now() - (started.get(config) ?? Date.now()),
+                dataModelLookup: config.url === "data-model" ? true : undefined,
+            };
+            try { hook(event); } catch { /* a logging hook must not break the call */ }
+        };
+        instance.interceptors.request.use((config) => { started.set(config, Date.now()); return config; });
+        instance.interceptors.response.use(
+            (resp) => { report(resp.config, resp.status); return resp; },
+            (err) => { report(err?.config, err?.response?.status); throw err; });
         return instance;
     }
 
@@ -80,9 +112,10 @@ export class ClientInstance {
             baseURL: `${baseUrl}/api/v1`,
             maxContentLength: Infinity,
             maxBodyLength: Infinity,
-            httpsAgent: this._httpsAgent
+            httpsAgent: this._httpsAgent,
+            timeout: this._options.timeoutMs ?? 0
         })
-        return instance;
+        return this.observe(instance, "v1");
     }
 
     /**

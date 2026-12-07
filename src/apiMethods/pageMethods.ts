@@ -4,6 +4,7 @@ import { PageItem } from "../models/pageItem";
 import { Sitemap } from "../models/sitemap";
 import { BatchMethods } from "./batchMethods";
 import { Exception } from "../models/exception";
+import { commentsQuery } from "../util/queryString";
 import { BatchFailedException } from "../models/batchFailedException";
 import { PageModel } from "../models/pageModel";
 import { ContentSectionDefinition } from "../models/contentSectionDefinition";
@@ -24,6 +25,9 @@ export class PageMethods {
         this._batchMethods = new BatchMethods(this._options);
     }
 
+    /**
+     * The sitemap of a locale: every channel's page tree.
+     */
     async getSitemap(guid: string, locale: string) {
         try {
             let apiPath = `${locale}/sitemap`;
@@ -35,6 +39,9 @@ export class PageMethods {
         }
     }
 
+    /**
+     * The page models (templates) of a locale, with their zones when `includeModuleZones`.
+     */
     async getPageTemplates(guid: string, locale: string, includeModuleZones: boolean, searchFilter: string = null) {
         try {
             if (!searchFilter) searchFilter = '';
@@ -47,6 +54,9 @@ export class PageMethods {
         }
     }
 
+    /**
+     * One page model by its ID.
+     */
     async getPageTemplate(guid: string, locale: string, pageTemplateId: number) {
         try {
             let apiPath = `${locale}/page/template/${pageTemplateId}`;
@@ -58,6 +68,10 @@ export class PageMethods {
         }
     }
 
+    /**
+     * One page model by its name. Same as `getPageTemplateByName`, kept from 2.x.
+     * @deprecated Use `getPageTemplateByName`, the same call with a clearer name.
+     */
     async getPageTemplateName(guid: string, locale: string, templateName: string) {
         try {
             let apiPath = `${locale}/page/template/${templateName}`;
@@ -69,6 +83,9 @@ export class PageMethods {
         }
     }
 
+    /**
+     * Deletes a page model. Refused when pages use it.
+     */
     async deletePageTemplate(guid: string, locale: string, pageTemplateId: number) {
         try {
             let apiPath = `${locale}/page/template/${pageTemplateId}`;
@@ -81,6 +98,9 @@ export class PageMethods {
         }
     }
 
+    /**
+     * The zones (content sections) of one page model.
+     */
     async getPageItemTemplates(guid: string, locale: string, id: number) {
         try {
             let apiPath = `${locale}/page/template/items/${id}`;
@@ -92,6 +112,9 @@ export class PageMethods {
         }
     }
 
+    /**
+     * Creates or saves a page model and returns it.
+     */
     async savePageTemplate(guid: string, locale: string, pageModel: PageModel) {
         try {
             let apiPath = `${locale}/page/template`;
@@ -103,6 +126,10 @@ export class PageMethods {
         }
     }
 
+    /**
+     * One page in a locale: its zones, SEO, GEO, `properties` (with `guid` on the new data model) and `variants`
+     * when it has any.
+     */
     async getPage(pageID: number, guid: string, locale: string) {
         try {
             let apiPath = `${locale}/page/${pageID}`;
@@ -114,9 +141,14 @@ export class PageMethods {
         }
     }
 
+    /**
+     * Publishes a page in a locale (on the new data model its variants go with it). Waits until the batch is
+     * processed and returns the page IDs, or with `returnBatchId` returns `[batchID]` at once. `comments` is stored
+     * on the batch.
+     */
     async publishPage(pageID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/page/${pageID}/publish?comments=${comments}`;
+            let apiPath = `${locale}/page/${pageID}/publish${commentsQuery(comments)}`;
             const resp = await this._clientInstance.executeGet(apiPath, guid, this._options.token);
 
             let batchID = resp.data as number;
@@ -138,9 +170,14 @@ export class PageMethods {
         }
     }
 
+    /**
+     * Unpublishes a page in a locale. Waits until the batch is processed and returns the page IDs, or with
+     * `returnBatchId` returns `[batchID]` at once. `comments` is stored on the batch.
+     * @deprecated Use `unpublishPage`, the same call with a clearer name.
+     */
     async unPublishPage(pageID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/page/${pageID}/unpublish?comments=${comments}`;
+            let apiPath = `${locale}/page/${pageID}/unpublish${commentsQuery(comments)}`;
             const resp = await this._clientInstance.executeGet(apiPath, guid, this._options.token);
 
             let batchID = resp.data as number;
@@ -202,9 +239,14 @@ export class PageMethods {
         }
     }
 
+    /**
+     * Requests approval for a page (workflow). Waits until the batch is processed and returns the page IDs, or with
+     * `returnBatchId` returns `[batchID]` at once. `comments` is stored on the batch.
+     * @deprecated Use `requestPageApproval`, the same call with a clearer name.
+     */
     async pageRequestApproval(pageID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/page/${pageID}/request-approval?comments=${comments}`;
+            let apiPath = `${locale}/page/${pageID}/request-approval${commentsQuery(comments)}`;
             const resp = await this._clientInstance.executeGet(apiPath, guid, this._options.token);
 
             let batchID = resp.data as number;
@@ -226,9 +268,13 @@ export class PageMethods {
         }
     }
 
+    /**
+     * Approves a page (workflow). Waits until the batch is processed and returns the page IDs, or with
+     * `returnBatchId` returns `[batchID]` at once. `comments` is stored on the batch.
+     */
     async approvePage(pageID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/page/${pageID}/approve?comments=${comments}`;
+            let apiPath = `${locale}/page/${pageID}/approve${commentsQuery(comments)}`;
             const resp = await this._clientInstance.executeGet(apiPath, guid, this._options.token);
 
             let batchID = resp.data as number;
@@ -250,9 +296,13 @@ export class PageMethods {
         }
     }
 
+    /**
+     * Declines a page (workflow). Waits until the batch is processed and returns the page IDs, or with
+     * `returnBatchId` returns `[batchID]` at once. `comments` is stored on the batch.
+     */
     async declinePage(pageID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/page/${pageID}/decline?comments=${comments}`;
+            let apiPath = `${locale}/page/${pageID}/decline${commentsQuery(comments)}`;
             const resp = await this._clientInstance.executeGet(apiPath, guid, this._options.token);
 
             let batchID = resp.data as number;
@@ -274,9 +324,13 @@ export class PageMethods {
         }
     }
 
+    /**
+     * Deletes a page in a locale. Waits until the batch is processed and returns the page IDs, or with
+     * `returnBatchId` returns `[batchID]` at once. `comments` is stored on the batch.
+     */
     async deletePage(pageID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/page/${pageID}?comments=${comments}`;
+            let apiPath = `${locale}/page/${pageID}${commentsQuery(comments)}`;
             const resp = await this._clientInstance.executeDelete(apiPath, guid, this._options.token);
 
             let batchID = resp.data as number;
@@ -373,6 +427,9 @@ export class PageMethods {
         }
     }
 
+    /**
+     * A page's versions in a locale, newest first. Note the argument order: locale, guid, pageID (kept from 2.x).
+     */
     async getPageHistory(locale: string, guid: string, pageID: number, take: number = 50, skip: number = 0) {
         try {
             let apiPath = `${locale}/page/${pageID}/history?take=${take}&skip=${skip}`;
@@ -384,6 +441,9 @@ export class PageMethods {
         }
     }
 
+    /**
+     * A page's comments in a locale. Note the argument order: locale, guid, pageID (kept from 2.x).
+     */
     async getPageComments(locale: string, guid: string, pageID: number, take: number = 50, skip: number = 0) {
         try {
             let apiPath = `${locale}/page/${pageID}/comments?take=${take}&skip=${skip}`;
@@ -393,5 +453,20 @@ export class PageMethods {
         } catch (err) {
             throw new Exception(`Unable to retrieve comments for pageID: ${pageID}`, err)
         }
+    }
+
+    /** Unpublishes a page in a locale. Waits as `publishPage` does. */
+    async unpublishPage(pageID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
+        return this.unPublishPage(pageID, guid, locale, comments, returnBatchId);
+    }
+
+    /** Requests approval for a page (workflow). Waits as `publishPage` does. */
+    async requestPageApproval(pageID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
+        return this.pageRequestApproval(pageID, guid, locale, comments, returnBatchId);
+    }
+
+    /** One page model by its name. */
+    async getPageTemplateByName(guid: string, locale: string, templateName: string) {
+        return this.getPageTemplateName(guid, locale, templateName);
     }
 }

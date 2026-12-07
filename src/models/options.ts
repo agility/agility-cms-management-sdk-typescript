@@ -20,16 +20,41 @@ export type ApiVersionOption = "auto" | ManagementApiVersion;
 
 export class Options {
 
-   // locale!: string | null;
+    /** The bearer token: a personal access token, or an OAuth access token. Required. */
     token!: string;
-    baseUrl!: string | null;
-    refresh_token!: string;
-    duration!: number | 3000;
-    retryCount!: number | 500;
+    /** Use this Management API host instead of the one picked from the instance GUID's region suffix. */
+    baseUrl?: string | null;
+    /** @deprecated Never read by the SDK. Refresh the token yourself and set `token`. */
+    refresh_token?: string;
+    /** Wait between batch checks while a method waits for its batch, ms. Default 2000. */
+    duration?: number;
+    /** Most batch checks before a method stops waiting (`BatchTimeoutError`). Default 300. */
+    retryCount?: number;
 
     /**
      * Which Management API version instance calls use. Defaults to `auto` (see `ApiVersionOption`). Set `v1` to get
-     * exactly the requests the 1.x SDK sent. Calls that aren't for an instance (`serverUserMethods`) always use v1.
+     * exactly the requests the 2.x SDK sent. Calls that aren't for an instance (`serverUserMethods`) always use v1.
      */
     apiVersion?: ApiVersionOption;
+
+    /** Give up a request after this many ms. Default: no limit (2.x behaviour). `uploadFile` takes its own. */
+    timeoutMs?: number;
+
+    /**
+     * Called after every request the client sends, for logging and debugging: its method, the URL, the API version, the status (undefined when there was no answer) and how long it took. Never given the
+     * token or the body. An error thrown here is ignored.
+     */
+    onRequest?: (event: RequestEvent) => void;
+}
+
+/** What `Options.onRequest` is told about one request. */
+export interface RequestEvent {
+    method: string;
+    /** The full request URL. The token is sent in a header and is never part of it. */
+    url: string;
+    apiVersion: ManagementApiVersion;
+    status?: number;
+    durationMs: number;
+    /** True for the client's own data model lookup. */
+    dataModelLookup?: boolean;
 }

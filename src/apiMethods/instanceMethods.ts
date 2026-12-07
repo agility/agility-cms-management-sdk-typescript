@@ -27,6 +27,9 @@ export class InstanceMethods {
         }
     }
 
+    /**
+     * The instance's locales.
+     */
     async getLocales(guid: string) {
         try {
             const apiPath = `locales`;

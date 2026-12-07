@@ -15,17 +15,23 @@ export class InstanceUserMethods {
         this._clientInstance = new ClientInstance(this._options);
     }
 
+    /**
+     * The users of the instance.
+     */
     async getUsers(guid: string) {
         try {
             let apiPath = `user/list`;
             const resp = await this._clientInstance.executeGet(apiPath, guid, this._options.token);
 
-            return resp.data as WebsiteUser;
+            return resp.data as WebsiteUser[];
         } catch (err) {
             throw new Exception(`Unable to retrieve users.`, err);
         }
     }
 
+    /**
+     * Adds a user to the instance (or changes their roles) and returns them.
+     */
     async saveUser(emailAddress: string, roles: InstanceRole[], guid: string, firstName: string = null, lastName: string = null) {
         try {
             let apiPath = `user/save?emailAddress=${emailAddress}&firstName=${firstName}&lastName=${lastName}`;
@@ -37,6 +43,9 @@ export class InstanceUserMethods {
         }
     }
 
+    /**
+     * Removes a user from the instance.
+     */
     async deleteUser(userId: number, guid: string) {
         try {
             let apiPath = `user/delete/${userId}`;

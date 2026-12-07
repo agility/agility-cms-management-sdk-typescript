@@ -17,6 +17,9 @@ export class AssetMethods{
         this._clientInstance = new ClientInstance(this._options);
     }
 
+    /**
+     * Deletes one media file. Route: `DELETE asset/delete/{mediaID}`.
+     */
     async deleteFile(mediaID: number, guid: string){
         try{
           let apiPath = `asset/delete/${mediaID}`;
@@ -27,6 +30,10 @@ export class AssetMethods{
         }
     }
 
+    /**
+     * Moves a media file to another folder (a path such as `images/heroes`) and returns it. Refused (400) when a
+     * file of that name is already there.
+     */
     async moveFile(mediaID: number, newFolder: string, guid: string){
         try{
           let folder = encodeURIComponent(newFolder)
@@ -39,6 +46,10 @@ export class AssetMethods{
         }
     }
 
+    /**
+     * One page of the instance's media, newest first: `pageSize` at most 250, from `recordOffset`. See
+     * `iterateMedia` to walk all of it.
+     */
     async getMediaList(pageSize: number, recordOffset: number, guid: string){
         try{
             let apiPath = `asset/list?pageSize=${pageSize}&recordOffset=${recordOffset}`;
@@ -50,6 +61,9 @@ export class AssetMethods{
         }
     }
 
+    /**
+     * The instance's galleries, optionally filtered by `search`, one page at a time.
+     */
     async getGalleries(guid: string, search: string = null, pageSize: number = null, rowIndex: number = null){
         try{
             let apiPath = `asset/galleries?search=${search}&pageSize=${pageSize}&rowIndex=${rowIndex}`;
@@ -61,6 +75,9 @@ export class AssetMethods{
         }
     }
 
+    /**
+     * One gallery by its ID (its `mediaGroupingID`), with its media. 404 when there is none.
+     */
     async getGalleryById(guid: string, id: number){
         try{
             let apiPath = `/asset/gallery/${id}`;
@@ -72,6 +89,9 @@ export class AssetMethods{
         }
     }
 
+    /**
+     * One gallery by its name. 404 when there is none.
+     */
     async getGalleryByName(guid: string, galleryName: string){
         try{
             let apiPath = `/asset/gallery?galleryName=${galleryName}`;
@@ -83,6 +103,9 @@ export class AssetMethods{
         }
     }
 
+    /**
+     * The instance's media container: where its files are stored and served from.
+     */
     async getDefaultContainer(guid: string){
         try{
             let apiPath = `/asset/container`;
@@ -94,6 +117,9 @@ export class AssetMethods{
         }
     }
 
+    /**
+     * Creates a gallery (no `mediaGroupingID`) or saves one, and returns it.
+     */
     async saveGallery(guid: string, gallery: assetMediaGrouping){
         try{
             let apiPath = `/asset/gallery`;
@@ -105,6 +131,9 @@ export class AssetMethods{
         }
     }
 
+    /**
+     * Deletes a gallery.
+     */
     async deleteGallery(guid: string, id: number){
         try{
             let apiPath = `/asset/gallery/${id}`
@@ -116,6 +145,9 @@ export class AssetMethods{
         }
     }
 
+    /**
+     * One media item by its `mediaID`.
+     */
     async getAssetByID(mediaID: number, guid: string){
         try{
           let apiPath = `asset/${mediaID}`;
@@ -127,6 +159,9 @@ export class AssetMethods{
         }
     }
 
+    /**
+     * One media item by its URL (origin or edge). 404 when no file has that URL.
+     */
     async getAssetByUrl(url: string, guid: string){
         try{
             let apiPath = `asset?url=${url}`;
@@ -210,6 +245,9 @@ export class AssetMethods{
         }
     }
 
+    /**
+     * Creates a media folder (`originKey` is its path, e.g. `images/heroes`) and returns it.
+     */
     async createFolder(originKey: string, guid: string){
         try{
             let apiPath = `asset/folder?originKey=${originKey}`;
@@ -221,6 +259,9 @@ export class AssetMethods{
         }
     }
 
+    /**
+     * Deletes a media folder by its path (`originKey`) or its `mediaID`.
+     */
     async deleteFolder(originKey: string, guid: string, mediaID: number = 0){
         try{
             let apiPath = `asset/folder/delete?originKey=${originKey}&mediaID=${mediaID}`;
@@ -230,12 +271,30 @@ export class AssetMethods{
         }
     }
 
+    /**
+     * Renames a media folder.
+     */
     async renameFolder(folderName: string, newFolderName: string, guid: string, mediaID: number = 0){
         try{
             let apiPath = `asset/folder/rename?folderName=${folderName}&newFolderName=${newFolderName}&mediaID=${mediaID}`;
             await this._clientInstance.executePost(apiPath, guid, this._options.token, null);
         } catch(err){
             throw new Exception('Unable to rename folder.', err);
+        }
+    }
+
+    /**
+     * Every media item, a page at a time (`pageSize`, default 100, at most 250), for `for await`. Stops after the
+     * last page.
+     */
+    async *iterateMedia(guid: string, options: { pageSize?: number } = {}): AsyncGenerator<Media> {
+        const take = Math.min(Math.max(options.pageSize ?? 100, 1), 250);
+        for (let offset = 0; ; offset += take) {
+            const page = await this.getMediaList(take, offset, guid);
+            const items = (page?.assetMedias ?? []).filter((m): m is Media => !!m);
+            for (const item of items) yield item;
+            const total = page?.totalCount ?? 0;
+            if ((page?.assetMedias ?? []).length < take || offset + take >= total) return;
         }
     }
 }

@@ -56,7 +56,7 @@ test("auto on a classic instance: one lookup, then the same v1 requests as 2.x",
     assert.deepEqual(urls(), [
         `GET /api/v1/instance/${GUID}/data-model`,
         `POST /api/v1/instance/${GUID}/en-us/item`,
-        `GET /api/v1/instance/${GUID}/en-us/item/5/publish?comments=null`,
+        `GET /api/v1/instance/${GUID}/en-us/item/5/publish`,
     ]);
     assert.deepEqual(JSON.parse(requests[1].raw), item);
 });
@@ -71,7 +71,7 @@ test("auto on a new-data-model instance: reads and writes go to v2", async () =>
         `GET /api/v1/instance/${GUID}/data-model`,
         `POST /api/v2/instance/${GUID}/en-us/item`,
         `GET /api/v2/instance/${GUID}/en-us/item/5`,
-        `DELETE /api/v2/instance/${GUID}/en-us/item/5?comments=null`,
+        `DELETE /api/v2/instance/${GUID}/en-us/item/5`,
     ]);
 });
 
