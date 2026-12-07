@@ -8,6 +8,10 @@ All notable changes to `@agility/management-sdk`. The format follows [Keep a Cha
 
 The 0.x line, renamed. The same API as 0.3.0-beta.0. The jump from 0.3 to 2.0 matches `@agility/content-fetch`, where 2.x is the Classic line. Fixes for Classic-only users are made on `release/2.x` and published under the npm dist-tag `release-2.x` once 3.x is `latest`.
 
+### Security
+
+- axios 0.27 → 0.36 (still the 0.x API), with follow-redirects 1.16 and form-data 4.0.6. Clears the five open Dependabot alerts (form-data critical, axios high, three moderate).
+
 ### Added (since 0.2.2)
 
 - Model availability: `modelMethods.getModelAvailability`, `getAllModelAvailability`, `saveModelAvailability`; `Model.isVisible`; `Sitemap.referenceName`.
