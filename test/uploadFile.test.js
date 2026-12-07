@@ -54,6 +54,7 @@ test("a Buffer goes to asset/upload as one multipart file with its name, type an
     assert.equal(media.edgeUrl, "https://cdn.example/a.png");
     assert.equal(media.uploadedBytes, 7);
     assert.equal(media.attempts, 1);
+    assert.equal(media.route, "multipart");
     assert.equal(requests.length, 1);
     assert.equal(requests[0].method, "POST");
     assert.equal(requests[0].url, "/api/v1/instance/00000000-u/asset/upload?folderPath=images%2Fheroes&groupingID=-1");

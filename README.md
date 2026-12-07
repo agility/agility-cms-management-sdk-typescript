@@ -2,6 +2,7 @@
 
 ## Table of Contents
 
+- [Which version to use](#which-version-to-use)
 - [About the Management API SDK](#about-the-management-api-sdk)
 - [Getting Started](#getting-started)
 - [Authentication & Setup](./docs/auth.md)
@@ -11,6 +12,49 @@
 - [Available Enums](#available-enums)
 
 ---
+
+## Which version to use
+
+Agility CMS instances are on one of two data models. The SDK's major versions follow the same split as the Fetch SDK (`@agility/content-fetch`):
+
+| Your instances | `@agility/management-sdk` | `@agility/content-fetch` |
+|---|---|---|
+| Classic data model (every instance today) | **2.x** | 2.x |
+| The new data model | **3.x** | 3.x, from 3.1.0 |
+| Both | **3.x** (it works on Classic too) | per instance |
+
+**3.x works on Classic instances.** With the default `apiVersion: "auto"`, the client asks the Management API once per instance which data model it is on (`GET /api/v1/instance/{guid}/data-model`), remembers the answer, and then sends Classic instances exactly the v1 requests 2.x sent, and new-data-model instances the same calls on API v2. On an API that doesn't have that endpoint yet, every instance is Classic. Set `apiVersion: "v1"` for no lookup at all, or `"v2"` when you know the instance is on the new data model.
+
+**2.x** gets fixes for Classic-only users on the `release/2.x` branch, published under the npm dist-tag `release-2.x` once 3.x is `latest`. It can't write to an instance on the new data model: the API refuses every v1 write there (409).
+
+What changed in 3.0, and how to move from 2.x: [CHANGELOG.md](./CHANGELOG.md).
+
+```typescript
+import * as mgmtApi from "@agility/management-sdk";
+
+const client = new mgmtApi.ApiClient({ token: process.env.AGILITY_PAT, apiVersion: "auto" });
+
+// The same calls on either data model.
+const item = await client.contentMethods.getContentItem(42, guid, "en-us");
+
+// Upload a file (Node: a path, Buffer or stream; browser: a File or Blob).
+const media = await client.assetMethods.uploadFile(guid, "./hero.jpg", {
+    folder: "images/heroes",
+    onProgress: ({ loaded, total }) => console.log(`${loaded} / ${total}`),
+});
+console.log(media.edgeUrl);
+
+// Walk a whole list.
+for await (const post of client.contentMethods.iterateContentList("posts", guid, "en-us")) {
+    console.log(post.contentID);
+}
+```
+
+On the new data model, items and pages carry `properties.guid` and, where they can have them, `variants`. Leave `variants` out of a save to keep what is stored; otherwise send the whole set (`keepVariants(item)` gives the saved ones as `{ id, key }`). `identityMethods.lookup` and `identityMethods.adopt` find and set GUIDs.
+
+### Uploads
+
+`assetMethods.uploadFile(guid, file, options)` takes a path (Node), a `File` or `Blob`, a `Buffer` or byte array, or a readable stream. It names the file and picks its content type, streams a path from disk (Node 19.8+), reports progress, and sends the file again after a transient failure (no answer, 429, 502 to 504; `retries`, default 2). It goes through the Management API's `asset/upload`, so the largest file is what the API host accepts: 80 MB went through in about 5 seconds in our tests. The older `upload(formData, ...)` still works and is deprecated.
 
 ## About the Management API SDK
 
@@ -387,15 +431,21 @@ interface EnumInfo {
 
 ## Error Handling
 
-All methods throw exceptions on failure:
+Every method throws an `Exception` on failure. Its message names what failed and, when the API answered, its status and message. An error from the API is one of these subclasses, by status: `BadRequestError` (400), `AuthenticationError` (401), `PermissionDeniedError` (403), `NotFoundError` (404), `ConflictError` (409), `RateLimitError` (429), `InternalServerError` (500 and up), or `ConnectionError` (no answer). A method that waits for a batch throws `BatchTimeoutError` (with the batch) when it stops waiting, and `BatchFailedException` when items in the batch failed.
 
 ```typescript
+import { NotFoundError, ConflictError } from "@agility/management-sdk";
+
 try {
-    const batch = await client.batchMethods.getBatch(123, 'instance-guid');
+    const item = await client.contentMethods.getContentItem(123, guid, "en-us");
 } catch (error) {
-    console.error('Failed to get batch:', error.message);
+    if (error instanceof NotFoundError) { /* no such item */ }
+    else if (error instanceof ConflictError) console.error(error.apiMessage);
+    else throw error;
 }
 ```
+
+Batch waits: `options.duration` (ms between checks, default 2000) and `options.retryCount` (most checks, default 300). `options.timeoutMs` limits each request; `options.onRequest` is called after every request with its method, URL, API version, status and time, for logging.
 
 ## License
 

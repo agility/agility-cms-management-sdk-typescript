@@ -5,7 +5,7 @@ import { Exception } from "../models/exception";
 import { assetGalleries } from "../models/assetGalleries";
 import { assetMediaGrouping } from "../models/assetMediaGrouping";
 import { assetContainer } from "../models/assetContainer";
-import { UploadInput, isTransient, prepareUpload } from "./upload";
+import { PreparedUpload, UploadInput, isTransient, prepareUpload } from "./upload";
 import { UploadFileOptions, UploadedFile } from "../models/upload";
 
 export class AssetMethods{
@@ -189,6 +189,17 @@ export class AssetMethods{
         const prepared = await prepareUpload(file, options.fileName, options.contentType);
         if (prepared.size === 0) throw new Exception(`Unable to upload ${prepared.fileName}: the file is empty.`);
 
+        // The route is picked here, per instance, so the call's shape never depends on it. Today the API has one:
+        // multipart through `asset/upload`. The planned direct route (the API hands out a write-only storage URL
+        // for one blob, the client PUTs the bytes, then a `complete` call creates the media item; system-overview
+        // plans/media-direct-upload.md, PROD-3578) is added as a second branch once the API has it, chosen by
+        // asking the API whether it offers it, and falling back to multipart when it doesn't.
+        return await this.uploadMultipart(guid, prepared, options);
+    }
+
+    /** `uploadFile` through `asset/upload` (multipart through the API host). */
+    private async uploadMultipart(guid: string, prepared: PreparedUpload, options: UploadFileOptions): Promise<UploadedFile> {
+
         const params = new URLSearchParams();
         params.set("folderPath", normalizeFolder(options.folder));
         params.set("groupingID", String(options.galleryID ?? -1));
@@ -211,7 +222,7 @@ export class AssetMethods{
                 });
                 const media = (resp.data as Media[] | null)?.[0];
                 if (!media) throw new Exception(`Unable to upload ${prepared.fileName}: the API returned no media item.`);
-                return { ...media, uploadedBytes: prepared.size, contentTypeSent: prepared.contentType, attempts: attempt + 1, durationMs: Date.now() - started };
+                return { ...media, uploadedBytes: prepared.size, contentTypeSent: prepared.contentType, attempts: attempt + 1, durationMs: Date.now() - started, route: "multipart" };
             } catch (err) {
                 if (err instanceof Exception) throw err;
                 if (attempt < retries && isTransient(err)) {

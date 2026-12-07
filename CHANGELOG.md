@@ -1,0 +1,50 @@
+# Changelog
+
+All notable changes to `@agility/management-sdk`. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+**Major versions follow the Fetch SDK (`@agility/content-fetch`):** 2.x is for instances on the Classic data model, 3.x is for the new data model and also works on Classic. See "Which version to use" in the README.
+
+## [3.0.0-beta.0] - Unreleased
+
+The first version for instances on the new data model. It also works on Classic instances, where it sends the same requests 2.x does after one lookup per instance.
+
+### Breaking changes
+
+Each with what to do when moving from 2.x.
+
+- **The client picks the API version per instance (`apiVersion: "auto"` by default).** Before an instance's first call, the client asks `GET /api/v1/instance/{guid}/data-model` once and remembers the answer for that `Options` object. Classic instances then get exactly the v1 requests 2.x sent; instances on the new data model get every call (reads included) on `/api/v2/`. An API without the endpoint (404) is treated as Classic. If the API answers a call with 409, the client asks again and, only when the answer names the other version, sends the call once more on it. *Migration:* nothing for most callers. To keep 2.x's requests exactly (no lookup), set `apiVersion: "v1"`.
+- **Batch polling has defaults and doesn't hide errors.** A method that waits for its batch now checks every 2 s, at most 300 times (10 minutes), unless `duration` and `retryCount` say otherwise. In 2.x, with neither set, it polled back to back with no limit; `retryCount` also counted each check twice. When it stops waiting it throws `BatchTimeoutError` (with the batch), and an error reading the batch is thrown as it is (with the API's status) instead of "Timeout exceeded but operation still in progress". *Migration:* set `duration` and `retryCount` if you relied on the old timing; catch `BatchTimeoutError` instead of matching the "Timeout exceeded" text.
+- **axios 1.x** (was 0.27). The SDK's own axios instances and `ClientInstance.getInstance` now return axios 1.x objects. *Migration:* only code that reached into the SDK's axios instances is affected; check it against axios 1.x.
+- **Node 18 or later** (`engines`). `uploadFile` uses the built-in `FormData` and `Blob`. *Migration:* upgrade from Node 16.
+- **Workflow comments are encoded and left out when empty.** 2.x sent `?comments=null` when there was no comment, which the API stored as the text "null", and didn't encode the comment. *Migration:* none; batches no longer get a "null" comment.
+- **Corrected types.** `instanceUserMethods.getUsers` returns `WebsiteUser[]` (the API always returned a list; 2.x typed it as one user). `Options.baseUrl`, `duration`, `retryCount` and `refresh_token` are optional. *Migration:* drop casts written around the old types.
+
+### Added
+
+- `Options.apiVersion` (`"auto"`, `"v1"`, `"v2"`), `instanceMethods.getDataModel(guid)`.
+- New data model types: `guid` on content items and pages (`properties.guid`), models, containers, page models, media and galleries; `Model.allowVariants`; `ContentItem.variants` and `PageItem.variants` (`ContentItemVariant`, `PageVariant`) with the save rules in their docs; `keepVariants(item)`.
+- `identityMethods.lookup(guid, kind, guids)` and `identityMethods.adopt(guid, items)` (find rows by GUID; give rows their source's GUIDs).
+- `assetMethods.uploadFile(guid, file, options)`: one call for Node and the browser. Takes a path, `Blob` or `File`, `Buffer` or byte array, or a stream; picks the content type; streams a path from disk on Node 19.8+; reports progress; retries transient failures; takes a folder, gallery, asset GUID and focal point; returns the media item.
+- Errors by status, all subclasses of `Exception` (now exported): `BadRequestError`, `AuthenticationError`, `PermissionDeniedError`, `NotFoundError`, `ConflictError`, `RateLimitError`, `InternalServerError`, `ConnectionError`, plus `BatchTimeoutError`. Each carries `statusCode` and the API's `apiMessage`.
+- `contentMethods.iterateContentList` and `assetMethods.iterateMedia`: every page, for `for await`.
+- Clearer names beside the 2.x ones: `unpublishContent`, `requestContentApproval`, `unpublishPage`, `requestPageApproval`, `getPageTemplateByName`, `listWebhooks`, `getContentModels(guid, { includeDefaults, includeComponents })`, `getComponentModels(guid)`.
+- `Options.timeoutMs` and `Options.onRequest` (called after each request with its method, URL, API version, status and time).
+- JSDoc on every public method. Exported: `ListParams`, `ContentListFilterModel`, the history types.
+
+### Deprecated
+
+- `assetMethods.upload(formData, ...)`: use `uploadFile`.
+- `unPublishContent`, `contentRequestApproval`, `unPublishPage`, `pageRequestApproval`, `getPageTemplateName`, `webhookList`, `getContentModules`, `getPageModules`: use the clearer names above. They still work.
+- `Options.refresh_token`: never read.
+
+## [2.0.0] - Unreleased (proposed)
+
+The 0.x line, renamed. The same API as 0.3.0-beta.0. The jump from 0.3 to 2.0 matches `@agility/content-fetch`, where 2.x is the Classic line. Fixes for Classic-only users are made on `release/2.x` and published under the npm dist-tag `release-2.x` once 3.x is `latest`.
+
+### Added (since 0.2.2)
+
+- Model availability: `modelMethods.getModelAvailability`, `getAllModelAvailability`, `saveModelAvailability`; `Model.isVisible`; `Sitemap.referenceName`.
+
+## Before 2.0.0
+
+Versions 0.1.x to 0.3.0-beta.0 have no changelog. Their commits are the record.

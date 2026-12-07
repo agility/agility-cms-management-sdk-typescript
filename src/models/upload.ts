@@ -36,4 +36,9 @@ export type UploadedFile = Media & {
     contentTypeSent: string;
     attempts: number;
     durationMs: number;
+    /**
+     * How the bytes went: `multipart` through the Management API's `asset/upload` (the only route today). A direct
+     * route to storage will be added when the API offers one; the call stays the same.
+     */
+    route: "multipart";
 };
