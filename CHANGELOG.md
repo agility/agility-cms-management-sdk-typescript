@@ -4,7 +4,9 @@ All notable changes to `@agility/management-sdk`. The format follows [Keep a Cha
 
 **Major versions follow the Fetch SDK (`@agility/content-fetch`):** 2.x is for instances on the Classic data model, 3.x is for the new data model and also works on Classic. See "Which version to use" in the README.
 
-## [Unreleased] (next beta)
+## [3.0.0-beta.1] - 2026-12-07
+
+A beta for trying these out. The personalization, content usage analytics and direct upload routes are not on the production Management API yet: until they are, the personalization and analytics methods get a 404 (`NotFoundError`), and `uploadFile` keeps using `asset/upload`.
 
 ### Added
 
@@ -18,6 +20,7 @@ All notable changes to `@agility/management-sdk`. The format follows [Keep a Cha
 - **Content usage analytics (PROD-3288): `client.analyticsMethods`**, for instances on the new data model: `getUsageTop` (the most requested items, pages and lists; `type`, `locale`, `take` 1 to 100), `getUsageItem`, `getUsagePage` (one object's totals and a row per day) and `getUsageSummary` (all CDN requests by kind, by who asked and by day), over `GET analytics/usage/...`. API v2 only, so it always sends v2 and throws `NewDataModelRequiredError` on a Classic instance, like the personalization methods. Types for every response, and `MAX_USAGE_TOP_ROWS`.
 - A 409 on `startExperience` is a `ConflictError` carrying the API's message that names the blocking experience.
 - `NewDataModelRequiredError` (a subclass of `Exception`): thrown by every personalization method, before it sends anything, when the instance is on the Classic data model. It uses the same data model lookup as `apiVersion: "auto"` (once per instance); with `apiVersion: "v2"` there is no lookup.
+- `assetMethods.uploadFile` goes straight to the instance's Azure storage when the Management API offers an upload URL for the instance (`POST media/upload-url`, then `media/upload-url/{id}/complete`): one PUT for a file up to 64 MB, 16 MB blocks above that (`blockThresholdBytes`, `blockSizeBytes`). The API is asked once per instance; where it doesn't offer the route (404, 405, 501 or 503) the file goes through `asset/upload` as before. `UploadFileOptions.direct = false` forces `asset/upload`, and so does `assetGuid` for now. `UploadedFile.route` is now `"direct" | "multipart"`. The call's signature is unchanged.
 
 ## [3.0.0-beta.0] - 2026-12-06
 

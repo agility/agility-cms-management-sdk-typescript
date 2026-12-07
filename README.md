@@ -56,7 +56,7 @@ On the new data model, items and pages carry `properties.guid` and, where they c
 
 ### Uploads
 
-`assetMethods.uploadFile(guid, file, options)` takes a path (Node), a `File` or `Blob`, a `Buffer` or byte array, or a readable stream. It names the file and picks its content type, streams a path from disk (Node 19.8+), reports progress, and sends the file again after a transient failure (no answer, 429, 502 to 504; `retries`, default 2). It goes through the Management API's `asset/upload`, so the largest file is what the API host accepts: 80 MB went through in about 5 seconds in our tests. The older `upload(formData, ...)` still works and is deprecated.
+`assetMethods.uploadFile(guid, file, options)` takes a path (Node), a `File` or `Blob`, a `Buffer` or byte array, or a readable stream. It names the file and picks its content type, streams a path from disk (Node 19.8+), reports progress, and sends the file again after a transient failure (no answer, 429, 502 to 504; `retries`, default 2). When the Management API offers an upload URL for the instance, the bytes go straight to the instance's Azure storage (one request, or 16 MB blocks above 64 MB) and a `complete` call creates the media item, so the file never passes through the API host. When it doesn't, the file goes through the API's `asset/upload` (multipart), so the largest file is what the API host accepts. The API is asked once per instance. `options.direct = false` always uses `asset/upload`; the result's `route` (`direct` or `multipart`) says which was used. The client machine must be able to reach `*.blob.core.windows.net`. The older `upload(formData, ...)` still works and is deprecated.
 
 ## About the Management API SDK
 

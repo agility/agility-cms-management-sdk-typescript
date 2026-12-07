@@ -48,6 +48,7 @@ export * from "./models/contentListFilterModel";
 export * from "./models/contentItemHistory";
 export * from "./models/upload";
 export { UploadInput, contentTypeFor } from "./apiMethods/upload";
+export { UploadUrlOffer, DirectUploadError, blockIds, DIRECT_BLOCK_SIZE, DIRECT_BLOCK_THRESHOLD } from "./apiMethods/directUpload";
 export { normalizeFolder } from "./apiMethods/assetMethods";
 export * from "./util/variants";
 export { InstanceDataModel, CLASSIC_DATA_MODEL } from "./apiMethods/dataModel";

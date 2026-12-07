@@ -19,6 +19,8 @@ before(async () => {
         req.on("data", (c) => chunks.push(c));
         req.on("end", () => {
             const body = Buffer.concat(chunks);
+            // an API without direct uploads (before PROD-3578): the upload-url route isn't there, so uploadFile falls back to multipart
+            if (req.url.includes("/media/upload-url")) { res.writeHead(404, { "Content-Type": "application/json" }); res.end("{}"); return; }
             requests.push({ method: req.method, url: req.url, headers: req.headers, body });
             const reply = replies.length > 1 ? replies.shift() : replies[0];
             res.writeHead(reply.status, { "Content-Type": "application/json" });
