@@ -4,6 +4,13 @@ All notable changes to `@agility/management-sdk`. The format follows [Keep a Cha
 
 **Major versions follow the Fetch SDK (`@agility/content-fetch`):** 2.x is for instances on the Classic data model, 3.x is for the new data model and also works on Classic. See "Which version to use" in the README.
 
+## [Unreleased]
+
+### Added
+
+- `ExperienceChange` gains the optional `kind` (`content` or `traffic`), `trafficFrom` and `trafficTo`: a running A/B
+  test's traffic share can be raised, and each raise is a marker on its results. Types only; nothing is renamed.
+
 ## [3.0.0-beta.1] - 2026-12-07
 
 A beta for trying these out. The personalization, content usage analytics and direct upload routes are not on the production Management API yet: until they are, the personalization and analytics methods get a 404 (`NotFoundError`), and `uploadFile` keeps using `asset/upload`.

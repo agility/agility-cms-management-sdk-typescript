@@ -206,8 +206,9 @@ export interface RunningTestsQuery {
 }
 
 /**
- * "Content changed": an item or a page involved in a running A/B test was published while it ran. The visitors
- * before and after saw different content, so the results mix. `ExperienceResults.changes` lists them.
+ * A marker on a running A/B test's results, in `ExperienceResults.changes`. "Content changed": an item or a page
+ * involved in the test was published while it ran, so the visitors before and after saw different content.
+ * "Traffic raised": the test's traffic share was raised while it ran (it can go up, not down).
  */
 export interface ExperienceChange {
     /** When it was published (UTC, ISO 8601). */
@@ -219,8 +220,14 @@ export interface ExperienceChange {
     /** The version the publish made. */
     versionID?: number | null;
     languageCode?: string | null;
-    /** The user who published. */
+    /** The user who published, or who raised the traffic. */
     authorID?: number | null;
+    /** `content` (a publish) or `traffic` (a raise). Left out by older servers: read it as `content`. */
+    kind?: 'content' | 'traffic';
+    /** Traffic marker: the traffic share before the raise, in percent. */
+    trafficFrom?: number | null;
+    /** Traffic marker: the traffic share after the raise, in percent. */
+    trafficTo?: number | null;
 }
 
 /** What `getExperienceConflicts` asks about. Send `baselineContentID` (with `pageID` when it is on a page), or `pageID` alone for a page. */
