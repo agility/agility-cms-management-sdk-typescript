@@ -7,6 +7,7 @@
 - [Getting Started](#getting-started)
 - [Authentication & Setup](./docs/auth.md)
 - [API Method Classes](#api-method-classes)
+- [Personalization](#personalization)
 - [Examples](#examples)
 - [TypeScript Interfaces](#typescript-interfaces)
 - [Available Enums](#available-enums)
@@ -224,6 +225,70 @@ console.log('Content retrieved:', contentItem.fields.title);
   - Serverless functions (AWS Lambda, Vercel)
   - Environment configuration and security best practices
   - Token management and rotation
+
+## Personalization
+
+`client.personalizationMethods` covers audiences, experiences (personalizations, A/B tests and visibility rules), campaigns and results. It is for instances on the new data model with personalization turned on: the routes exist on API v2 only, so the methods always send v2, and on a Classic instance they throw `NewDataModelRequiredError` before sending anything. Reads need membership of the instance, writes need the Manage permission.
+
+- Experiences: `listExperiences` (filters, search, sort, `skip`/`take`, `typeCounts`), `iterateExperiences`, `getAllExperiences`, `getExperience`, `getExperienceConflicts`, `saveExperience`, `startExperience` (also resumes a paused one), `pauseExperience`, `endExperience`, `promoteExperience`, `deleteExperience`
+- Results: `getExperienceResults`, `getExperienceConversionKeys`, `getExperiencesSummary`, `getPageEngagement`, `getItemEngagement`
+- Audiences: `listAudiences`, `getAudience`, `saveAudience`, `deleteAudience`
+- Campaigns: `listCampaigns`, `getCampaign`, `saveCampaign`, `deleteCampaign`
+- Manifest: `getExperiencesManifest`
+
+Two experiences can't run at once when they could change the same thing on the same page view. Running means active or paused, and variants alone never block. The rules apply per placement: a page experience holds its whole page, an item experience holds the item on every page it is on (or on one page, when it was made on that page), and a visibility experience holds its zone. Drafts can always be saved; only `startExperience` is refused, with a `ConflictError` whose message names the blocking experience. Items in a dynamic page's list can have variants and experiences (their URL field stays on Control); items inside a nested list can't. `getExperienceConflicts` shows what holds a target before you try.
+
+```typescript
+import * as mgmtApi from '@agility/management-sdk';
+
+const options = new mgmtApi.Options();
+options.token = 'your-access-token';
+const client = new mgmtApi.ApiClient(options);
+const guid = 'your-instance-guid';
+const locale = 'en-us';
+
+// 1. An audience: visitors from Canada.
+const audience = await client.personalizationMethods.saveAudience(guid, {
+  name: 'Canadian visitors',
+  rules: { version: 1, match: 'all', rules: [{ type: 'country', op: 'eq', value: 'CA' }] },
+});
+
+// 2. An A/B test on an item. The item's variants are part of the item (its model must allow variants).
+const item = await client.contentMethods.getContentItem(contentID, guid, locale);
+await client.contentMethods.saveContentItem({
+  ...item,
+  variants: [...(mgmtApi.keepVariants(item) ?? []), { key: 'b', fields: { ...item.fields, title: 'A new headline' } }],
+}, guid, locale);
+await client.contentMethods.publishContent(contentID, guid, locale);
+
+const test = await client.personalizationMethods.saveExperience(guid, {
+  name: 'Headline test',
+  type: 'experiment',
+  baselineContentID: contentID,
+  controlWeight: 50,
+  variants: [{ variantKey: 'b', weight: 50 }],
+  conversionKey: 'signup',
+});
+
+// 3. Is anything running that would stop it?
+const blockers = await client.personalizationMethods.getExperienceConflicts(guid, { baselineContentID: contentID });
+
+// 4. Start it. A ConflictError names the experience that blocks it.
+if (blockers.length === 0) {
+  try {
+    await client.personalizationMethods.startExperience(guid, test.experienceID, locale);
+  } catch (err) {
+    if (err instanceof mgmtApi.ConflictError) console.log(err.apiMessage);
+    else throw err;
+  }
+}
+
+// 5. Later: the results, per arm.
+const results = await client.personalizationMethods.getExperienceResults(guid, test.experienceID);
+for (const arm of results.arms) console.log(arm.variantKey, arm.visitors, arm.conversions);
+```
+
+Every personalization route is documented on the methods themselves (TSDoc).
 
 ## Examples
 

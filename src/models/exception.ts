@@ -72,6 +72,11 @@ export class ConflictError extends Exception { static errorName = "ConflictError
 export class RateLimitError extends Exception { static errorName = "RateLimitError" }
 /** 500 and above: the API failed. Safe to retry a read; check before retrying a write. */
 export class InternalServerError extends Exception { static errorName = "InternalServerError" }
+/**
+ * The method is for instances on the new data model (API v2 only) and the instance is on the Classic data model.
+ * Thrown before any request is sent for the call itself. `statusCode` is not set.
+ */
+export class NewDataModelRequiredError extends Exception { static errorName = "NewDataModelRequiredError" }
 /** No answer from the API: the connection failed, was reset, or timed out. */
 export class ConnectionError extends Exception { static errorName = "ConnectionError" }
 

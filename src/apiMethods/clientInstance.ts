@@ -195,4 +195,30 @@ export class ClientInstance {
     async executePost(apiPath: string, guid: string, token: string, data: any, config?: AxiosRequestConfig) {
         return await this.send(guid, (instance) => instance.post(apiPath, data, { ...config, headers: { ...(config?.headers as any), ...this.headers(token) } }));
     }
+
+    /**
+     * The calls below are for routes that exist on API v2 only (personalization). They always use v2, whatever
+     * `options.apiVersion` says, and don't retry on a 409: there a 409 is the API's answer about the data
+     * (a blocking experience), not about the API version.
+     */
+    async executeV2Get(apiPath: string, guid: string, token: string, config?: AxiosRequestConfig) {
+        return await this.getInstance(guid, "v2").get(apiPath, { ...config, headers: this.headers(token) });
+    }
+
+    async executeV2Post(apiPath: string, guid: string, token: string, data?: any) {
+        return await this.getInstance(guid, "v2").post(apiPath, data, { headers: this.headers(token) });
+    }
+
+    async executeV2Delete(apiPath: string, guid: string, token: string) {
+        return await this.getInstance(guid, "v2").delete(apiPath, { headers: this.headers(token) });
+    }
+
+    /**
+     * The instance's data model for a v2-only method: the answer remembered for these options, or asked of the
+     * API once. `undefined` when the lookup failed (the caller goes on and lets the API answer). Not used when
+     * `options.apiVersion` is pinned to `v2`, which means "no lookup".
+     */
+    async knownDataModel(guid: string): Promise<InstanceDataModel | undefined> {
+        return await dataModelCacheFor(this._options).get(guid, () => this.lookupDataModel(guid));
+    }
 }

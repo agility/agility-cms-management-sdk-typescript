@@ -12,6 +12,7 @@ import { InstanceMethods } from "./apiMethods/instanceMethods";
 import { SearchMethods } from "./apiMethods/searchMethods";
 import { UrlRedirectionMethods } from "./apiMethods/urlRedirectionMethods";
 import { IdentityMethods } from "./apiMethods/identityMethods";
+import { PersonalizationMethods } from "./apiMethods/personalizationMethods";
 
 export class ApiClient {
     _options!: Options;
@@ -24,6 +25,7 @@ export class ApiClient {
     instanceMethods!: InstanceMethods
     modelMethods!: ModelMethods
     pageMethods!: PageMethods
+    personalizationMethods!: PersonalizationMethods
     searchMethods!: SearchMethods
     serverUserMethods!: ServerUserMethods
     urlRedirectionMethods!: UrlRedirectionMethods
@@ -39,6 +41,7 @@ export class ApiClient {
         this.instanceMethods = new InstanceMethods(this._options);
         this.modelMethods = new ModelMethods(this._options);
         this.pageMethods = new PageMethods(this._options);
+        this.personalizationMethods = new PersonalizationMethods(this._options);
         this.searchMethods = new SearchMethods(this._options);
         this.serverUserMethods = new ServerUserMethods(this._options);
         this.urlRedirectionMethods = new UrlRedirectionMethods(this._options);
