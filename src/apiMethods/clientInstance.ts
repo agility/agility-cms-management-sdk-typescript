@@ -1,6 +1,7 @@
-import axios, { AxiosInstance } from 'axios';
+import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import https from 'https';
-import { Options } from "../models/options";
+import { ManagementApiVersion, Options } from "../models/options";
+import { CLASSIC_DATA_MODEL, InstanceDataModel, dataModelCacheFor, toInstanceDataModel } from "./dataModel";
 
 export class ClientInstance {
 
@@ -54,10 +55,18 @@ export class ClientInstance {
         return "https://mgmt.aglty.io";
     }
 
-    getInstance(guid: string): AxiosInstance {
-        let baseUrl = this.determineBaseUrl(guid);
+    /** The base URL of an instance's calls on one API version. */
+    instanceBaseUrl(guid: string, apiVersion: ManagementApiVersion = "v1"): string {
+        return `${this.determineBaseUrl(guid)}/api/${apiVersion}/instance/${guid}`;
+    }
+
+    /**
+     * The axios instance for an instance's calls. Without `apiVersion` it is v1, as in 1.x; the execute methods
+     * below pass the version `resolveApiVersion` picked.
+     */
+    getInstance(guid: string, apiVersion: ManagementApiVersion = "v1"): AxiosInstance {
         let instance = axios.create({
-            baseURL: `${baseUrl}/api/v1/instance/${guid}`,
+            baseURL: this.instanceBaseUrl(guid, apiVersion),
             maxContentLength: Infinity,
             maxBodyLength: Infinity,
             httpsAgent: this._httpsAgent
@@ -76,69 +85,80 @@ export class ClientInstance {
         return instance;
     }
 
-    async executeServerGet(apiPath: string, guid: string, token: string){
-        let instance = this.getAxiosInstance(guid);
+    /**
+     * The instance's data model, asked of the API (`GET /api/v1/instance/{guid}/data-model`, which answers on v1
+     * for every instance). An API without that endpoint answers 404 and has no instances on the new data model, so
+     * that is the classic data model. Any other failure throws.
+     */
+    async lookupDataModel(guid: string): Promise<InstanceDataModel> {
         try {
-            const resp = await instance.get(apiPath, {
+            const resp = await this.getInstance(guid, "v1").get("data-model", {
                 headers: {
-                    'Authorization': `Bearer ${token}`,
+                    'Authorization': `Bearer ${this._options.token}`,
                     'Cache-Control': 'no-cache'
                 }
-            })
-            return resp;
-        }
-        catch (err) {
+            });
+            return toInstanceDataModel(resp.data);
+        } catch (err) {
+            if ((err as any)?.response?.status === 404) return CLASSIC_DATA_MODEL;
             throw err;
         }
+    }
+
+    /**
+     * The API version for an instance's calls. A pinned `options.apiVersion` is used as it is. With `auto` (the
+     * default) it is the version the instance's data model needs, looked up once and remembered for these options;
+     * while the lookup fails, v1 (what every classic instance uses, and it still reads an instance on the new data
+     * model; a write the API refuses there is sent again once the lookup answers, see `send`).
+     */
+    async resolveApiVersion(guid: string, refresh = false): Promise<ManagementApiVersion> {
+        const pinned = this._options.apiVersion;
+        if (pinned === "v1" || pinned === "v2") return pinned;
+        const model = await dataModelCacheFor(this._options).get(guid, () => this.lookupDataModel(guid), refresh);
+        return model?.apiVersion ?? "v1";
+    }
+
+    /**
+     * Sends one instance call on the version `resolveApiVersion` picks. With `auto`, a 409 means the API may have
+     * refused the version (a v1 write on the new data model, or a v2 call on a classic instance): the data model
+     * is asked for again, and only when it now names the other version is the call sent once more on it. Nothing
+     * reads the error text. Every other answer, and a 409 the data model doesn't explain, is returned or thrown as
+     * the API gave it.
+     */
+    private async send(guid: string, call: (instance: AxiosInstance) => Promise<AxiosResponse>): Promise<AxiosResponse> {
+        const version = await this.resolveApiVersion(guid);
+        try {
+            return await call(this.getInstance(guid, version));
+        } catch (err) {
+            if (this._options.apiVersion === "v1" || this._options.apiVersion === "v2") throw err;
+            if ((err as any)?.response?.status !== 409) throw err;
+            const now = await this.resolveApiVersion(guid, true);
+            if (now === version) throw err;
+            return await call(this.getInstance(guid, now));
+        }
+    }
+
+    private headers(token: string) {
+        return {
+            'Authorization': `Bearer ${token}`,
+            'Cache-Control': 'no-cache'
+        };
+    }
+
+    async executeServerGet(apiPath: string, guid: string, token: string){
+        let instance = this.getAxiosInstance(guid);
+        return await instance.get(apiPath, { headers: this.headers(token) });
     }
 
     async executeGet(apiPath: string, guid: string, token: string) {
-        let instance = this.getInstance(guid);
-        try {
-            const resp = await instance.get(apiPath, {
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Cache-Control': 'no-cache'
-                }
-            })
-            return resp;
-        }
-        catch (err) {
-            throw err;
-        }
-
+        return await this.send(guid, (instance) => instance.get(apiPath, { headers: this.headers(token) }));
     }
 
     async executeDelete(apiPath: string, guid: string, token: string, data?: any) {
-        let instance = this.getInstance(guid);
-        try {
-            const resp = await instance.delete(apiPath, {
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Cache-Control': 'no-cache'
-                },
-                data: data
-            })
-            return resp;
-        }
-        catch (err) {
-            throw err;
-        }
+        return await this.send(guid, (instance) => instance.delete(apiPath, { headers: this.headers(token), data: data }));
     }
 
     async executePost(apiPath: string, guid: string, token: string, data: any) {
-        let instance = this.getInstance(guid);
-        try {
-            const resp = await instance.post(apiPath, data, {
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Cache-Control': 'no-cache'
-                }
-            })
-            return resp;
-        }
-        catch (err) {
-            throw err;
-        }
+        return await this.send(guid, (instance) => instance.post(apiPath, data, { headers: this.headers(token) }));
     }
 }

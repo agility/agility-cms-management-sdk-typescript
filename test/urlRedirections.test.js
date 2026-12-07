@@ -29,7 +29,7 @@ after(() => new Promise((resolve) => server.close(resolve)));
 async function deleteRedirections(ids, status = 200, body = { deleted: ids, notFound: [] }) {
     requests.length = 0;
     reply = { status, body };
-    return new ApiClient({ token: "test", baseUrl }).urlRedirectionMethods.deleteUrlRedirections("00000000-u", ids);
+    return new ApiClient({ token: "test", apiVersion: "v1", baseUrl }).urlRedirectionMethods.deleteUrlRedirections("00000000-u", ids);
 }
 
 test("deleteUrlRedirections sends one DELETE with the ids and the token", async () => {

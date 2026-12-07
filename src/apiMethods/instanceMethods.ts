@@ -3,6 +3,7 @@ import { ClientInstance } from "./clientInstance";
 import { Locales } from "../models/locales";
 import { FetchApiStatus, FetchApiSyncMode } from "../models/fetchApiStatus";
 import { Exception } from "../models/exception";
+import { InstanceDataModel } from "./dataModel";
 
 export class InstanceMethods {
     _options!: Options;
@@ -11,6 +12,19 @@ export class InstanceMethods {
     constructor(options: Options) {
         this._options = options;
         this._clientInstance = new ClientInstance(this._options);
+    }
+
+    /**
+     * The instance's data model and the Management API version its calls use: `{ dataModelVersion: 1, apiVersion:
+     * "v1" }` for the classic data model, `{ dataModelVersion: 2, apiVersion: "v2" }` for the new one. Always asks
+     * the API (the client's own `auto` choice is remembered separately). An API without the endpoint is classic.
+     */
+    async getDataModel(guid: string): Promise<InstanceDataModel> {
+        try {
+            return await this._clientInstance.lookupDataModel(guid);
+        } catch (err) {
+            throw new Exception("Unable to retrieve the instance's data model.", err);
+        }
     }
 
     async getLocales(guid: string) {

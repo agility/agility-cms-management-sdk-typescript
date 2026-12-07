@@ -31,7 +31,7 @@ const moved = { pageID: 8, parentPageID: 7, versionID: 580, moved: true, sibling
 async function move(args, status = 200, body = moved) {
     requests.length = 0;
     reply = { status, body };
-    return new ApiClient({ token: "test", baseUrl }).pageMethods.movePage(...args);
+    return new ApiClient({ token: "test", apiVersion: "v1", baseUrl }).pageMethods.movePage(...args);
 }
 
 test("posts to the page's move endpoint with the parent and the page to place before", async () => {

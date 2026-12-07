@@ -11,6 +11,7 @@ import { WebhookMethods } from "./apiMethods/webhookMethods";
 import { InstanceMethods } from "./apiMethods/instanceMethods";
 import { SearchMethods } from "./apiMethods/searchMethods";
 import { UrlRedirectionMethods } from "./apiMethods/urlRedirectionMethods";
+import { IdentityMethods } from "./apiMethods/identityMethods";
 
 export class ApiClient {
     _options!: Options;
@@ -19,6 +20,7 @@ export class ApiClient {
     batchMethods!: BatchMethods
     containerMethods!: ContainerMethods 
     instanceUserMethods!: InstanceUserMethods
+    identityMethods!: IdentityMethods
     instanceMethods!: InstanceMethods
     modelMethods!: ModelMethods
     pageMethods!: PageMethods
@@ -33,6 +35,7 @@ export class ApiClient {
         this.batchMethods = new BatchMethods(this._options);
         this.containerMethods = new ContainerMethods(this._options);
         this.instanceUserMethods = new InstanceUserMethods(this._options);
+        this.identityMethods = new IdentityMethods(this._options);
         this.instanceMethods = new InstanceMethods(this._options);
         this.modelMethods = new ModelMethods(this._options);
         this.pageMethods = new PageMethods(this._options);

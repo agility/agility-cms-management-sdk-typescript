@@ -27,7 +27,7 @@ before(async () => {
 after(() => new Promise((resolve) => server.close(resolve)));
 
 function client() {
-    return new ApiClient({ token: "test", baseUrl, retryCount: 5, duration: 1 });
+    return new ApiClient({ token: "test", apiVersion: "v1", baseUrl, retryCount: 5, duration: 1 });
 }
 
 const fkError = "The UPDATE statement conflicted with the FOREIGN KEY constraint \"FK_DigitalChannel_PageItemContainer\".";

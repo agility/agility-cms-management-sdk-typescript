@@ -25,7 +25,7 @@ before(async () => {
 after(() => new Promise((resolve) => server.close(resolve)));
 
 function client() {
-    return new ApiClient({ token: "test", baseUrl });
+    return new ApiClient({ token: "test", apiVersion: "v1", baseUrl });
 }
 
 const page = { pageID: 12, name: "about", title: "About", seo: { metaDescription: "d" } };

@@ -33,6 +33,41 @@ export class PageItem {
     channelID: number | null;
     releaseDate: string | null;
     pullDate: string | null;
+    /**
+     * The page's variants (instances on the new data model). Left out of reads when the page has none. A variant
+     * can differ from the page (Control) in its title, its SEO values and the components in its zones.
+     *
+     * On save, the same rule as `ContentItem.variants`: leave it out to keep what is stored (and for a page that never
+     * had any), otherwise send the whole set (`[]` removes them all); keep one with `{ id, key }`, rename with its
+     * `id` and a new `key`, add one with no `id` (`copyOf: "control"` or another variant's `id`).
+     */
+    variants?: PageVariant[] | null;
+}
+
+/** One variant of a page (instances on the new data model). See `PageItem.variants`. */
+export class PageVariant {
+    /** The variant's id on the page. Leave it out for a new variant. Never reused. */
+    id?: number | null;
+    /** The key a site selects the variant by. Required on every entry of a save. */
+    key?: string | null;
+    /** The variant's page title. */
+    title?: string | null;
+    /** Editor-only note, at most 500 characters. On save, left out keeps it; `""` clears it. */
+    description?: string | null;
+    /** The variant's own SEO values; a value left out falls back to the page's. The canonical URL and robots are the page's. */
+    seo?: PageVariantSeo | null;
+    /** The variant's zones, in the page's own zones shape. Shared zones are always the page's own. */
+    zones?: { [key: string]: PageModule[] } | null;
+    /** Save only, for a new variant: `"control"`, or the `id` of the variant to copy. */
+    copyOf?: "control" | number | null;
+}
+
+export class PageVariantSeo {
+    metaDescription?: string | null;
+    metaKeywords?: string | null;
+    metaHTML?: string | null;
+    title?: string | null;
+    ogImage?: string | null;
 }
 
 export class PageVisible {
@@ -60,6 +95,12 @@ export class PageItemProperties {
     state: number | null;
     modified: string | null;
     versionID: number | null;
+    /**
+     * The permanent GUID (instances on the new data model, PROD-3533): the same in every locale and version, and
+     * kept when the row is copied to another instance. Left out where the instance doesn't store GUIDs yet. On a
+     * create it is optional (the GUID to give the new row; 409 when another row already has it); a save never changes it.
+     */
+    guid?: string | null;
 }
 
 export class PageModule {
