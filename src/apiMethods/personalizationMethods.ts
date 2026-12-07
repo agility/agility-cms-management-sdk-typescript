@@ -208,7 +208,7 @@ export class PersonalizationMethods {
      * Throws `ConflictError` (409) with the API's message naming what stops it: a running experience that holds the
      * target (see `getExperienceConflicts`), no variants, a variant not published in `locale`, a missing audience,
      * weights that don't add up to 100, an `endDate` that has passed, the item or page already having 5 active
-     * experiences, or the experience already being active or ended.
+     * experiences (or, for an A/B test, an active A/B test already), or the experience already being active or ended.
      *
      * @param locale The locale its variants are checked in, such as `en-us`. An experience isn't tied to a locale: in
      * any other locale the manifest carries the variants published there.
