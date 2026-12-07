@@ -4,6 +4,20 @@ All notable changes to `@agility/management-sdk`. The format follows [Keep a Cha
 
 **Major versions follow the Fetch SDK (`@agility/content-fetch`):** 2.x is for instances on the Classic data model, 3.x is for the new data model and also works on Classic. See "Which version to use" in the README.
 
+## [Unreleased] (next beta)
+
+### Added
+
+- **Personalization (PROD-3288): `client.personalizationMethods`**, for instances on the new data model. It calls the personalization routes on API v2 (they exist there only, so it always sends v2, whatever `Options.apiVersion` says) and covers every route a client uses:
+  - Experiences: `listExperiences` (`GET experiences/paged`: filters, search, sort, `skip`/`take`, `typeCounts`), `iterateExperiences` (every page, for `for await`), `getAllExperiences` (`GET experiences`), `getExperience` (with `include=placements`), `getExperienceConflicts`, `saveExperience`, `startExperience` (starts a draft or resumes a paused one), `pauseExperience`, `endExperience`, `promoteExperience`, `deleteExperience`.
+  - Results: `getExperienceResults`, `getExperienceConversionKeys`, `getExperiencesSummary`, `getPageEngagement`, `getItemEngagement`.
+  - Audiences: `listAudiences`, `getAudience`, `saveAudience`, `deleteAudience`. Campaigns: `listCampaigns`, `getCampaign`, `saveCampaign`, `deleteCampaign`.
+  - `getExperiencesManifest(guid, locale, mode)`.
+  - Types for every request and response (`Experience`, `ExperienceSaveRequest`, `ExperienceConflict`, `Audience`, `AudienceRules`, `Campaign`, `ExperienceResults`, and the rest), and TSDoc on each method with the rules that block an experience from starting (per placement; running means active or paused; variants never block; drafts can always be saved; items in a dynamic page's list can have variants and experiences, items inside a nested list can't).
+- `personalizationMethods.updateExperience(guid, experienceID, changes)`: reads the experience, lays `changes` (an `ExperienceUpdate`) over it and saves the whole thing, so a field you don't name keeps its value (`saveExperience` resets it); `null` clears a nullable field, `variants` and `rules` replace the list. A change made by someone else between the read and the save is overwritten (the API has no version check on a save).
+- A 409 on `startExperience` is a `ConflictError` carrying the API's message that names the blocking experience.
+- `NewDataModelRequiredError` (a subclass of `Exception`): thrown by every personalization method, before it sends anything, when the instance is on the Classic data model. It uses the same data model lookup as `apiVersion: "auto"` (once per instance); with `apiVersion: "v2"` there is no lookup.
+
 ## [3.0.0-beta.0] - 2026-12-06
 
 The first version for instances on the new data model. It also works on Classic instances, where it sends the same requests 2.x does after one lookup per instance.
