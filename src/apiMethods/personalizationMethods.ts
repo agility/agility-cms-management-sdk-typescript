@@ -4,7 +4,7 @@ import {
     Audience, AudienceDeleted, AudienceSaveRequest, Campaign, CampaignDeleted, CampaignSaveRequest, Engagement,
     Experience, ExperienceConflict, ExperienceConflictQuery, ExperienceConversionKeys, ExperienceDeleted,
     ExperienceListFilters, ExperiencePage, ExperienceResults, ExperienceResultsQuery, ExperienceSaveRequest,
-    ExperienceUpdate, ExperiencesManifest, ExperiencesSummary, ResultsWindow, VisibilityAction
+    ExperienceUpdate, ExperiencesManifest, ExperiencesSummary, ResultsWindow, RunningTest, RunningTestsQuery, VisibilityAction
 } from "../models/personalization";
 import { buildQueryString } from "../util/queryString";
 import { ClientInstance } from "./clientInstance";
@@ -188,6 +188,18 @@ export class PersonalizationMethods {
     }
 
     /**
+     * The running A/B tests (active or paused) an item or a page is involved in: an item is a test's baseline or a
+     * component of a page a test targets, a page is a test's page (its page variants included). Empty when there are
+     * none. Changing content under a running test is allowed: ask before publishing, because a publish is marked on
+     * each of these tests' results (`ExperienceResults.changes`) and mixes the results from before and after.
+     * Personalizations and visibility experiences are never listed. Send `contentID`, `pageID`, or both.
+     */
+    async getRunningTests(guid: string, query: RunningTestsQuery): Promise<RunningTest[]> {
+        const queryParams = buildQueryString({ contentID: query.contentID, pageID: query.pageID });
+        return await this.get<RunningTest[]>(guid, `experiences/running-tests${queryParams}`, `Unable to get the running A/B tests.`);
+    }
+
+    /**
      * Adds an experience (a draft) or changes one (`experienceID` set), and returns it as saved. Needs Manage.
      *
      * Drafts can always be saved, even when a running experience holds the target; only `startExperience` checks.
@@ -195,8 +207,12 @@ export class PersonalizationMethods {
      * so to change an existing one use `updateExperience`, which keeps the fields you don't name. `variants` and `rules`
      * are the whole list (at most 10), and variants are named by `variantKey` (they must exist on the item or page: save them with
      * `saveContentItem` or `savePage` first). Once started, `referenceKey`, `type` and `baselineContentID` can't
-     * change, an experiment's variants, weights and `controlWeight` are locked and its `trafficPercent` can only go
-     * up. An ended experience can't change. 409 (`ConflictError`) when the name or key is taken or the experience has ended.
+     * change. While an A/B test runs (active or paused) its setup is locked: a save that changes its variants (added,
+     * removed or reordered), a weight (`controlWeight` or a variant's), `trafficPercent` or `conversionKey` is a 409
+     * (`ConflictError`) "End this test and start a new one to change its variants, weights, traffic or goal."; a save
+     * that sends the same values is fine, and the name, description, `endDate` and `priority` can change. A
+     * personalization isn't locked this way. An ended experience can't change. 409 (`ConflictError`) when the name or
+     * key is taken or the experience has ended.
      */
     async saveExperience(guid: string, experience: ExperienceSaveRequest): Promise<Experience> {
         return await this.post<Experience>(guid, `experiences`, experience, `Unable to save the experience.`);

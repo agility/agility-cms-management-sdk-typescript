@@ -45,6 +45,8 @@ test("every method calls its route on v2 with the token, whatever apiVersion say
         ["getExperience", [G, 7, "en-us"], "GET", "/experiences/7?include=placements&locale=en-us"],
         ["getExperienceConflicts", [G, { baselineContentID: 5, pageID: 3, exceptExperienceID: 9, locale: "en-us", type: "visibility", zoneName: "main" }], "GET",
             "/experiences/conflicts?baselineContentID=5&pageID=3&exceptExperienceID=9&locale=en-us&type=visibility&zoneName=main"],
+        ["getRunningTests", [G, { contentID: 129, pageID: 14 }], "GET", "/experiences/running-tests?contentID=129&pageID=14"],
+        ["getRunningTests", [G, { contentID: 129 }], "GET", "/experiences/running-tests?contentID=129"],
         ["saveExperience", [G, { name: "x", type: "experiment" }], "POST", "/experiences"],
         ["startExperience", [G, 7, "en-us"], "POST", "/experiences/7/start?locale=en-us"],
         ["pauseExperience", [G, 7], "POST", "/experiences/7/pause"],
@@ -295,4 +297,27 @@ test("updateExperience: a Classic instance is refused before any request", async
     answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 1, apiVersion: "v1" } } : { status: 200, body: {} });
     await assert.rejects(client().updateExperience(G, 38, { name: "x" }), NewDataModelRequiredError);
     assert.equal(calls().length, 0);
+});
+
+test("getRunningTests returns the tests as the API sent them, and results carry the change markers", async () => {
+    const tests = [{ experienceID: 7, name: "Hero test", status: "active", reason: "item", contentID: 129, pageID: null }];
+    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } } : { status: 200, body: tests });
+    assert.deepEqual(await client().getRunningTests(G, { contentID: 129 }), tests);
+
+    const results = { experienceID: 7, experienceType: "experiment", status: "no-data", arms: [], changes: [{ at: "2026-12-09T10:00:00Z", contentID: 129, pageID: null, versionID: 6, languageCode: "en-us", authorID: 3 }] };
+    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } } : { status: 200, body: results });
+    const got = await client().getExperienceResults(G, 7);
+    assert.equal(got.changes.length, 1);
+    assert.equal(got.changes[0].versionID, 6);
+});
+
+test("a save that changes a running A/B test's setup is a ConflictError carrying the API's sentence", async () => {
+    const sentence = "End this test and start a new one to change its variants, weights, traffic or goal.";
+    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } } : { status: 409, body: { message: sentence } });
+    await assert.rejects(() => client().saveExperience(G, { experienceID: 7, name: "x", type: "experiment" }), (e) => {
+        assert.ok(e instanceof ConflictError);
+        assert.equal(e.statusCode, 409);
+        assert.ok(e.message.includes(sentence) || String(e.apiMessage).includes(sentence));
+        return true;
+    });
 });

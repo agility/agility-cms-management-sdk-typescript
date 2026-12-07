@@ -183,6 +183,46 @@ export interface ExperienceConflict {
     pageName?: string | null;
 }
 
+/**
+ * A running A/B test (active or paused) that an item or a page is involved in. `getRunningTests` returns them.
+ * `reason`: `item` (the item is the test's baseline content), `componentOfPage` (the item is a component on a
+ * page the test targets) or `page` (the page is the test's page).
+ */
+export interface RunningTest {
+    experienceID: number;
+    name: string;
+    status: string;
+    reason: string;
+    /** The test's baseline item (reason `item`). */
+    contentID?: number | null;
+    /** The test's page (reason `page`), or the page the item is a component of (reason `componentOfPage`). */
+    pageID?: number | null;
+}
+
+/** What `getRunningTests` asks about: an item, a page, or both (the tests are joined). */
+export interface RunningTestsQuery {
+    contentID?: number;
+    pageID?: number;
+}
+
+/**
+ * "Content changed": an item or a page involved in a running A/B test was published while it ran. The visitors
+ * before and after saw different content, so the results mix. `ExperienceResults.changes` lists them.
+ */
+export interface ExperienceChange {
+    /** When it was published (UTC, ISO 8601). */
+    at: string;
+    /** The item published, or null when a page was. */
+    contentID?: number | null;
+    /** The page published, or null when an item was. */
+    pageID?: number | null;
+    /** The version the publish made. */
+    versionID?: number | null;
+    languageCode?: string | null;
+    /** The user who published. */
+    authorID?: number | null;
+}
+
 /** What `getExperienceConflicts` asks about. Send `baselineContentID` (with `pageID` when it is on a page), or `pageID` alone for a page. */
 export interface ExperienceConflictQuery {
     baselineContentID?: number;
@@ -372,6 +412,11 @@ export interface ExperienceResults {
     excludedMultiArmVisitors: number;
     arms: ExperienceArmResult[];
     readAt: string;
+    /**
+     * Times an item or page involved in this A/B test was published while it ran, inside the window, oldest first.
+     * Empty when there were none (and always for a personalization). The results from before and after mix.
+     */
+    changes: ExperienceChange[];
 }
 
 export interface ExperienceConversionKey {
