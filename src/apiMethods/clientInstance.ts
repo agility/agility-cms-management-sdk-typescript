@@ -1,4 +1,4 @@
-import axios, { AxiosInstance, AxiosResponse } from 'axios';
+import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios';
 import https from 'https';
 import { ManagementApiVersion, Options } from "../models/options";
 import { CLASSIC_DATA_MODEL, InstanceDataModel, dataModelCacheFor, toInstanceDataModel } from "./dataModel";
@@ -158,7 +158,8 @@ export class ClientInstance {
         return await this.send(guid, (instance) => instance.delete(apiPath, { headers: this.headers(token), data: data }));
     }
 
-    async executePost(apiPath: string, guid: string, token: string, data: any) {
-        return await this.send(guid, (instance) => instance.post(apiPath, data, { headers: this.headers(token) }));
+    /** `config` adds axios settings to the call (an upload's progress callback, a timeout); the auth headers stay. */
+    async executePost(apiPath: string, guid: string, token: string, data: any, config?: AxiosRequestConfig) {
+        return await this.send(guid, (instance) => instance.post(apiPath, data, { ...config, headers: { ...(config?.headers as any), ...this.headers(token) } }));
     }
 }
