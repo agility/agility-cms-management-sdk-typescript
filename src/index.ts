@@ -25,6 +25,7 @@ export * from "./models/batchFailedException";
 export * from "./models/sitemap";
 export * from "./models/urlRedirection";
 export * from "./models/personalization";
+export * from "./models/analytics";
 export * from "./models/webhook";
 export * from "./models/pageHistory";
 export * from "./models/itemComments";
@@ -59,3 +60,5 @@ export * from "./enums/contentViewType";
 export * from "./apiClient";
 export { MAX_URL_REDIRECTIONS_PER_REQUEST } from "./apiMethods/urlRedirectionMethods";
 export { MAX_EXPERIENCES_PER_PAGE } from "./apiMethods/personalizationMethods";
+
+export { MAX_USAGE_TOP_ROWS } from "./apiMethods/analyticsMethods";

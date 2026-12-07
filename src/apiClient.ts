@@ -12,11 +12,13 @@ import { InstanceMethods } from "./apiMethods/instanceMethods";
 import { SearchMethods } from "./apiMethods/searchMethods";
 import { UrlRedirectionMethods } from "./apiMethods/urlRedirectionMethods";
 import { IdentityMethods } from "./apiMethods/identityMethods";
+import { AnalyticsMethods } from "./apiMethods/analyticsMethods";
 import { PersonalizationMethods } from "./apiMethods/personalizationMethods";
 
 export class ApiClient {
     _options!: Options;
     contentMethods!: ContentMethods 
+    analyticsMethods!: AnalyticsMethods
     assetMethods!: AssetMethods
     batchMethods!: BatchMethods
     containerMethods!: ContainerMethods 
@@ -33,6 +35,7 @@ export class ApiClient {
     constructor(options: Options){
         this._options = options;
         this.contentMethods = new ContentMethods(this._options);
+        this.analyticsMethods = new AnalyticsMethods(this._options);
         this.assetMethods = new AssetMethods(this._options);
         this.batchMethods = new BatchMethods(this._options);
         this.containerMethods = new ContainerMethods(this._options);

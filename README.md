@@ -8,6 +8,7 @@
 - [Authentication & Setup](./docs/auth.md)
 - [API Method Classes](#api-method-classes)
 - [Personalization](#personalization)
+- [Content usage analytics](#content-usage-analytics)
 - [Examples](#examples)
 - [TypeScript Interfaces](#typescript-interfaces)
 - [Available Enums](#available-enums)
@@ -289,6 +290,29 @@ for (const arm of results.arms) console.log(arm.variantKey, arm.visitors, arm.co
 ```
 
 Every personalization route is documented on the methods themselves (TSDoc).
+
+## Content usage analytics
+
+`client.analyticsMethods` reads how often the instance's content is requested through the CDN, from the CDN's request logs added up by day (UTC). It is for instances on the new data model: the routes exist on API v2 only, so the methods always send v2, and on a Classic instance they throw `NewDataModelRequiredError` before sending anything. Every method is a read, open to any member of the instance. There is no personalization switch on these routes.
+
+- `getUsageTop(guid, { from, to, locale, type, take })`: the most requested items, pages and lists, most requested first. `type` is `item`, `page` or `list` (left out, all three); `take` is 1 to 100 (the API sends 20 when it is left out).
+- `getUsageItem(guid, contentID, { from, to, locale })` and `getUsagePage(guid, pageID, { from, to, locale })`: one item's or page's totals and a row for every day.
+- `getUsageSummary(guid, { from, to })`: all the instance's CDN requests, by kind of request, by who asked (human, bot, AI agent, unknown) and by day.
+
+`from` and `to` are days as `YYYY-MM-DD` (UTC), both included. Left out, the window is the last 30 days; it can be 400 days at most. A request is one call to the CDN, so a site that renders on a server counts once for many visitors; these are not page views. The AI numbers count only agents that name themselves in their user agent, so they are a floor. The API keeps a read for five minutes. A bad query is a `BadRequestError` whose message says what to send, and a `503` means the environment has no analytics or it can't be reached right now.
+
+```typescript
+const top = await client.analyticsMethods.getUsageTop(guid, { type: 'page', take: 10, from: '2026-12-01', to: '2026-12-07' });
+for (const row of top.items) console.log(row.rank, row.title ?? row.key, row.requests, row.cacheHitRatio);
+
+const page = await client.analyticsMethods.getUsagePage(guid, pageID);
+console.log(page.totals.requests, page.daily.map((d) => d.requests));
+
+const summary = await client.analyticsMethods.getUsageSummary(guid);
+for (const c of summary.byTrafficClass) console.log(c.trafficClass, c.requests, c.share);
+```
+
+The results of experiences and the engagement of a page or item are in `client.personalizationMethods` (see above).
 
 ## Examples
 
