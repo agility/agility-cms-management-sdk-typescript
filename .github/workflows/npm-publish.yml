@@ -10,7 +10,8 @@ name: Publish to npm
 #      the GitHub Release.
 #
 # npm dist-tags:
-#   - a prerelease (X.Y.Z-beta.N) publishes under its prerelease name ("beta") and is a GitHub prerelease;
+#   - a prerelease (X.Y.Z-beta.N) publishes under its prerelease name ("beta") and is a GitHub prerelease; one of an
+#     older major than that tag already points at publishes as "<name>-<major>.x" (e.g. "beta-2.x");
 #   - a version of an older major than npm's "latest" (a fix from release/2.x while 3.x is latest) publishes under
 #     "release-<major>.x" and is not marked as GitHub's latest release, so it never replaces "latest";
 #   - anything else publishes as "latest".
@@ -81,6 +82,13 @@ jobs:
           LATEST_MAJOR=${LATEST%%.*}
           if [ -n "$PRERELEASE" ]; then
             TAG="$PRERELEASE"
+            # a prerelease of an older major than the one this tag already points at gets its own tag
+            # (2.0.0-beta.0 while "beta" is 3.x publishes as "beta-2.x"), so "beta" keeps pointing at the newest line
+            CURRENT=$(npm view @agility/management-sdk "dist-tags.$PRERELEASE" 2>/dev/null || echo "0.0.0")
+            CURRENT_MAJOR=${CURRENT%%.*}
+            if [ "$PKG_MAJOR" -lt "$CURRENT_MAJOR" ]; then
+              TAG="${PRERELEASE}-${PKG_MAJOR}.x"
+            fi
           elif [ "$PKG_MAJOR" -lt "$LATEST_MAJOR" ]; then
             TAG="release-${PKG_MAJOR}.x"
           else
