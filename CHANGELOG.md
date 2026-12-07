@@ -4,7 +4,7 @@ All notable changes to `@agility/management-sdk`. The format follows [Keep a Cha
 
 **Major versions follow the Fetch SDK (`@agility/content-fetch`):** 2.x is for instances on the Classic data model, 3.x is for the new data model and also works on Classic. See "Which version to use" in the README.
 
-## [3.0.0-beta.0] - Unreleased
+## [3.0.0-beta.0] - 2026-12-06
 
 The first version for instances on the new data model. It also works on Classic instances, where it sends the same requests 2.x does after one lookup per instance.
 
