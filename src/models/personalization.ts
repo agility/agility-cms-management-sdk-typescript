@@ -330,29 +330,88 @@ export type AudienceRuleType = "country" | "region" | "city" | "language" | "dev
 
 export type AudienceRuleOp = "eq" | "neq" | "in" | "notIn" | "contains" | "startsWith" | "endsWith" | "exists" | "notExists" | "gt" | "gte" | "lt" | "lte" | "before" | "after";
 
-/** One condition of an audience's rules. */
-export interface AudienceCondition {
-    type: AudienceRuleType;
-    /** The parameter, `utm_*` name or trait name, for the types that take one. */
-    key?: string;
-    op: AudienceRuleOp;
-    value?: string | number | boolean;
-    values?: (string | number)[];
+type RuleScalar = string | number | boolean;
+type NonEmpty<T> = [T, ...T[]];
+/** The keys of a `campaign` condition: the UTM field it reads. */
+export type AudienceCampaignKey = "utm_source" | "utm_medium" | "utm_campaign" | "utm_term" | "utm_content";
+
+type NoKey = { key?: undefined };
+type KeyOf<K extends string> = { key: K };
+// One shape per operator class. A condition has `value` or `values` or neither, never both:
+type Equals<T extends AudienceRuleType, V, K> = { type: T; op: "eq" | "neq"; value: V; values?: undefined } & K;
+type OneOf<T extends AudienceRuleType, V, K> = { type: T; op: "in" | "notIn"; values: NonEmpty<V>; value?: undefined } & K;
+type Text<T extends AudienceRuleType, K, O extends string = "contains" | "startsWith" | "endsWith"> = { type: T; op: O; value: string; values?: undefined } & K;
+type Presence<T extends AudienceRuleType, K> = { type: T; op: "exists" | "notExists"; value?: undefined; values?: undefined } & K;
+type Compare<T extends AudienceRuleType, K> = { type: T; op: "gt" | "gte" | "lt" | "lte"; value: number; values?: undefined } & K;
+
+/**
+ * One condition of an audience's rules. A union with one member per condition type and operator class, so the
+ * type decides the operators, whether `key` is needed and what the value can be (the same grammar the API checks
+ * and `GET audiences/schema` describes):
+ *
+ * - `country` (two-letter code), `region`, `city`: `eq` `neq` `in` `notIn`. `language`: those and `startsWith`.
+ * - `device`: `eq` `neq` `in` `notIn` with `mobile`, `tablet` or `desktop`.
+ * - `query` (`key` is the parameter), `campaign` (`key` is a `utm_*` field; needs consent), `referrer`: equality, `in`,
+ *   `contains` `startsWith` `endsWith`, `exists` `notExists`. `landingPage` (needs consent): the same without presence.
+ * - `visitor` (needs consent): `eq` with `new` or `returning`.
+ * - `dateTime`: `before` or `after` an ISO 8601 date and time with an offset or Z.
+ * - `trait` (`key` is the trait name): equality and `in` on a string, number or boolean, text and presence operators,
+ *   and `gt` `gte` `lt` `lte` on a number.
+ */
+export type AudienceCondition =
+    | Equals<"country", string, NoKey> | OneOf<"country", string, NoKey>
+    | Equals<"region", string, NoKey> | OneOf<"region", string, NoKey>
+    | Equals<"city", string, NoKey> | OneOf<"city", string, NoKey>
+    | Equals<"language", string, NoKey> | OneOf<"language", string, NoKey> | Text<"language", NoKey, "startsWith">
+    | Equals<"device", "mobile" | "tablet" | "desktop", NoKey> | OneOf<"device", "mobile" | "tablet" | "desktop", NoKey>
+    | Equals<"query", string, KeyOf<string>> | OneOf<"query", string, KeyOf<string>> | Text<"query", KeyOf<string>> | Presence<"query", KeyOf<string>>
+    | Equals<"campaign", string, KeyOf<AudienceCampaignKey>> | OneOf<"campaign", string, KeyOf<AudienceCampaignKey>> | Text<"campaign", KeyOf<AudienceCampaignKey>> | Presence<"campaign", KeyOf<AudienceCampaignKey>>
+    | Equals<"referrer", string, NoKey> | OneOf<"referrer", string, NoKey> | Text<"referrer", NoKey> | Presence<"referrer", NoKey>
+    | Equals<"landingPage", string, NoKey> | OneOf<"landingPage", string, NoKey> | Text<"landingPage", NoKey>
+    | { type: "visitor"; op: "eq"; value: "new" | "returning"; values?: undefined; key?: undefined }
+    | { type: "dateTime"; op: "before" | "after"; value: string; values?: undefined; key?: undefined }
+    | Equals<"trait", RuleScalar, KeyOf<string>> | OneOf<"trait", RuleScalar, KeyOf<string>> | Text<"trait", KeyOf<string>> | Presence<"trait", KeyOf<string>> | Compare<"trait", KeyOf<string>>;
+
+/** The innermost group (level 3): conditions only. */
+export interface AudienceLeafGroup {
+    match: "all" | "any";
+    rules: NonEmpty<AudienceCondition>;
 }
 
-/** A group of conditions and groups. */
+/** A group inside the rule set (level 2): conditions and groups of conditions. */
 export interface AudienceGroup {
     match: "all" | "any";
-    rules: (AudienceCondition | AudienceGroup)[];
+    rules: NonEmpty<AudienceCondition | AudienceLeafGroup>;
 }
 
 /**
- * An audience's rules, grammar version 1:
+ * An audience's rules, grammar version 1. The rule set is level 1 and groups nest to 3 levels; a group holds at
+ * least one rule; a rule set holds at most 50 conditions:
  * `{ version: 1, match: "all", rules: [{ type: "visitor", op: "eq", value: "returning" }] }`.
- * A save with a mistake is refused with a 400 that lists each one with its path.
+ * A save with a mistake is refused with a 400 that lists each one with its JSON path and what is allowed there.
+ * `getAudienceRulesSchema` returns the same grammar as JSON Schema.
  */
-export interface AudienceRules extends AudienceGroup {
+export interface AudienceRules {
     version: 1;
+    match: "all" | "any";
+    rules: NonEmpty<AudienceCondition | AudienceGroup>;
+}
+
+/** The JSON Schema (draft-07) for an audience's `rules`, generated by the API from the grammar it validates against. */
+export interface AudienceRulesSchema {
+    $schema: string;
+    title: string;
+    description: string;
+    type: "object";
+    required: string[];
+    properties: { [name: string]: unknown };
+    definitions: { [name: string]: unknown };
+    /** Each condition type with its operators, whether it takes a key, and whether it needs the visitor's consent. */
+    "x-conditionTypes": { [type: string]: { operators: AudienceRuleOp[]; key: string; requiresConsent: boolean } };
+    "x-grammarVersion": number;
+    "x-maxConditions": number;
+    "x-maxDepth": number;
+    [name: string]: unknown;
 }
 
 /** The body of `saveAudience`. */

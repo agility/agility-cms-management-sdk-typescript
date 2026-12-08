@@ -61,6 +61,7 @@ test("every method calls its route on v2 with the token, whatever apiVersion say
         ["getExperiencesManifest", [G, "en-us"], "GET", "/en-us/experiences/manifest"],
         ["getExperiencesManifest", [G, "en-us", "preview"], "GET", "/en-us/experiences/manifest?mode=preview"],
         ["listAudiences", [G], "GET", "/audiences"],
+        ["getAudienceRulesSchema", [G], "GET", "/audiences/schema"],
         ["getAudience", [G, 4], "GET", "/audiences/4"],
         ["saveAudience", [G, { name: "a" }], "POST", "/audiences"],
         ["deleteAudience", [G, 4], "DELETE", "/audiences/4"],
