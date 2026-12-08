@@ -1,6 +1,6 @@
 {
   "name": "@agility/management-sdk",
-  "version": "3.0.0-beta.1",
+  "version": "3.0.0-beta.2",
   "description": "Agility CMS TypeScript SDK for the Management API.",
   "repository": {
     "type": "git",
