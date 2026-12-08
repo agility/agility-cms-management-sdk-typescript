@@ -1,13 +1,21 @@
-import { Exception, NewDataModelRequiredError } from "../models/exception";
+import { ConflictError, Exception, NewDataModelRequiredError } from "../models/exception";
 import { Options } from "../models/options";
 import {
     Audience, AudienceDeleted, AudienceSaveRequest, Campaign, CampaignDeleted, CampaignSaveRequest, Engagement,
     Experience, ExperienceConflict, ExperienceConflictQuery, ExperienceConversionKeys, ExperienceDeleted,
     ExperienceListFilters, ExperiencePage, ExperienceResults, ExperienceResultsQuery, ExperienceSaveRequest,
-    ExperienceUpdate, ExperiencesManifest, ExperiencesSummary, ResultsWindow, RunningTest, RunningTestsQuery, VisibilityAction
+    ExperienceUpdate, UpdateExperienceOptions, ExperiencesManifest, ExperiencesSummary, ResultsWindow, RunningTest, RunningTestsQuery, VisibilityAction
 } from "../models/personalization";
 import { buildQueryString } from "../util/queryString";
 import { ClientInstance } from "./clientInstance";
+
+/**
+ * True for the 409 the API sends when a save's `expectedRevision` is stale: it is the only 409 that carries
+ * `currentRevision`, so a taken name or a locked running test is not mistaken for it.
+ */
+function isRevisionConflict(err: unknown): boolean {
+    return err instanceof ConflictError && typeof (err.responseData as { currentRevision?: unknown } | undefined)?.currentRevision === "string";
+}
 
 /** The most experiences one page of `listExperiences` returns. */
 export const MAX_EXPERIENCES_PER_PAGE = 500;
@@ -213,6 +221,11 @@ export class PersonalizationMethods {
      * that sends the same values is fine, and the name, description, `endDate` and `priority` can change. A
      * personalization isn't locked this way. An ended experience can't change. 409 (`ConflictError`) when the name or
      * key is taken or the experience has ended.
+     *
+     * Two safeguards, both optional (a save without them works as it always has). On a change, `expectedRevision` (the
+     * `revision` you read) makes the API refuse the save with a 409 (`ConflictError`) if the experience changed since.
+     * On a create, `clientRequestID` makes a retry safe: after a lost response, send the same key again and you get the
+     * experience the first request made, not a duplicate.
      */
     async saveExperience(guid: string, experience: ExperienceSaveRequest): Promise<Experience> {
         return await this.post<Experience>(guid, `experiences`, experience, `Unable to save the experience.`);
@@ -234,13 +247,36 @@ export class PersonalizationMethods {
      * only go up; an ended experience can't change. `ConflictError` (409) and `BadRequestError` (400) come from the
      * save, `NotFoundError` (404) from the read when the experience doesn't exist.
      *
-     * The read and the save are two requests, and the API has no version or ETag check on an experience save. A
-     * change made by someone else between them is overwritten by the save. Fine for one-off edits; if several
-     * people or jobs edit the same experience at once, serialise them yourself.
+     * The read and the save are two requests, so the save carries the experience's `revision` from the read as
+     * `expectedRevision`. If anyone changed the experience in between (another worker, an editor, a start or a pause),
+     * nothing is written and the save throws `ConflictError` (409, message "This experience changed since you read it.
+     * Read it again and reapply your change."; `err.responseData.currentRevision` is the current revision), so two
+     * workers can't overwrite each other. The check is made by the API inside the save's transaction. Against a
+     * Management API that sends no `revision` the save is unchecked, as it used to be. To check against a revision you
+     * read earlier, put `expectedRevision` in `changes`.
+     *
+     * `options.retryOnConflict` (default `false`): on that revision conflict, read again, lay `changes` over the new
+     * state and save once more, at most one retry (any other 409, such as a taken name, is thrown as it is). It is off by
+     * default on purpose: a retry applies a change you decided against the old state on top of someone else's edit,
+     * which is fine for a change that doesn't depend on what it replaces (a description, a priority, raising traffic) and
+     * wrong for one that does (a variant list built from the old one, "pause it" after someone ended it). Turn it on
+     * when you know the change stands alone; otherwise catch the `ConflictError`, read the experience and decide.
      *
      * @param changes The fields to change. `experienceID` isn't part of it: the experience is the one in `experienceID`.
+     * @param options `retryOnConflict`: retry once after a revision conflict. Default `false`.
      */
-    async updateExperience(guid: string, experienceID: number, changes: ExperienceUpdate): Promise<Experience> {
+    async updateExperience(guid: string, experienceID: number, changes: ExperienceUpdate, options: UpdateExperienceOptions = {}): Promise<Experience> {
+        try {
+            return await this.readMergeSave(guid, experienceID, changes);
+        } catch (err) {
+            if (!options.retryOnConflict || !isRevisionConflict(err)) throw err;
+            // changes.expectedRevision (a revision the caller read earlier) is stale by definition now: the retry uses the fresh read's
+            const { expectedRevision: _stale, ...rest } = changes ?? {};
+            return await this.readMergeSave(guid, experienceID, rest);
+        }
+    }
+
+    private async readMergeSave(guid: string, experienceID: number, changes: ExperienceUpdate): Promise<Experience> {
         const current = await this.getExperience(guid, experienceID);
         const merged: ExperienceSaveRequest = {
             experienceID: current.experienceID,
@@ -259,6 +295,8 @@ export class PersonalizationMethods {
             zoneName: current.zoneName ?? null,
             campaignID: current.campaignID ?? null,
             conversionKey: current.conversionKey ?? null,
+            // the revision of what was just read: a write since then makes the API refuse this save (409)
+            ...(current.revision ? { expectedRevision: current.revision } : {}),
             variants: (current.variants ?? []).map(v => ({ variantKey: v.variantKey, name: v.name ?? null, audienceID: v.audienceID ?? null, weight: v.weight ?? null })),
             rules: (current.rules ?? []).map(r => ({ audienceID: r.audienceID, action: (r.action ?? "show") as VisibilityAction })),
         };

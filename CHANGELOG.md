@@ -6,6 +6,19 @@ All notable changes to `@agility/management-sdk`. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+Needs a Management API with experience revisions (not on the production API yet): against one without them `revision` is `null`, `expectedRevision` and `clientRequestID` are refused with a 400 (`BadRequestError`), and `updateExperience` sends no `expectedRevision`, so it behaves as it did.
+
+### Added
+
+- **Two workers can't overwrite each other's experience edits (PROD-3288).** `Experience` gains `revision`, a token that changes on every write to the experience (a save, a start, a pause, an end, a promote). `ExperienceSaveRequest` gains `expectedRevision` (on a change: the revision you read) and `clientRequestID` (on a create: a retry key).
+- `updateExperience` now sends the `revision` it read as `expectedRevision`. If anyone changed the experience between its read and its save, nothing is written and it throws `ConflictError` ("This experience changed since you read it. Read it again and reapply your change."; `err.responseData.currentRevision` is the current revision). To check against a revision you read earlier, put `expectedRevision` in `changes`.
+- `updateExperience(guid, experienceID, changes, { retryOnConflict: true })` reads again, lays `changes` over the new state and saves once more, at most one retry, and only for that revision conflict (a taken name or a locked running test is still thrown). It is off by default: a retry puts a change decided against the old state on top of someone else's edit, which is right for a change that stands alone (a description, a priority, raising traffic) and wrong for one that depends on what it replaces. New type: `UpdateExperienceOptions`.
+- `saveExperience` with a `clientRequestID` on a create makes a retry safe: after a lost response, send the same key again and you get the experience the first request made (same `experienceID`), not a duplicate. A different key makes another experience.
+
+### Changed
+
+- `updateExperience` used to overwrite a change made by someone else between its read and its save. It now throws `ConflictError` instead (when the API sends a revision). Catch it, read the experience and decide, or pass `retryOnConflict`.
+
 ## [3.0.0-beta.2] - 2026-12-07
 
 A beta for trying these out. The keyed variant routes, the running-tests read and the traffic markers are not on the production Management API yet: until they are, these methods get a 404 (`NotFoundError`).

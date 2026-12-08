@@ -97,6 +97,12 @@ export interface Experience {
     campaignID?: number | null;
     /** The goal results count conversions of. */
     conversionKey?: string | null;
+    /**
+     * A token that changes on every write to the experience (a save, a start, a pause, an end, a promote). Send it back
+     * as `expectedRevision` on a save and the API refuses the save (409, `ConflictError`) if the experience changed since
+     * you read it. `null` from a Management API whose instance can't store one yet. `updateExperience` sends it for you.
+     */
+    revision?: string | null;
     createdDate?: string;
     createdAuthorID?: number;
     lastModifiedDate?: string;
@@ -156,6 +162,19 @@ export interface ExperienceSaveRequest {
     campaignID?: number | null;
     /** The goal results count conversions of. */
     conversionKey?: string | null;
+    /**
+     * Only on a change (`experienceID` set): the `revision` you read. If the experience was written since (by anyone),
+     * nothing is saved and the API answers 409 (`ConflictError`; `err.responseData.currentRevision` is the current one):
+     * read it again and reapply your change. Checked inside the save's transaction, so it holds for two saves at once.
+     * Leave it out and the save works as it always has. `updateExperience` sets it from the experience it reads.
+     */
+    expectedRevision?: string | null;
+    /**
+     * Only on a create (no `experienceID`): a key you make up (1 to 64 letters, digits, `_ - . :`) and send again if the
+     * response is lost. The same key on the same instance returns the experience the first request created, with the
+     * same `experienceID`, instead of a second one; a different key makes another. Ignored on a change.
+     */
+    clientRequestID?: string | null;
     /** The whole list, in the order a personalization tries them; at most 10. */
     variants?: ExperienceVariantSave[];
     /** Visibility: the whole list, in the order to try them; at most 10. */
@@ -169,6 +188,16 @@ export interface ExperienceSaveRequest {
  * and `rules`, when sent, replace the whole list.
  */
 export type ExperienceUpdate = Partial<Omit<ExperienceSaveRequest, "experienceID">>;
+
+/** Options of `updateExperience`. */
+export interface UpdateExperienceOptions {
+    /**
+     * On a revision conflict (the experience changed between the read and the save), read again and save once more. At most
+     * one retry. Default `false`: a retry puts a change decided against the old state on top of someone else's edit, so
+     * turn it on only for a change that stands alone (a description, a priority, a traffic raise).
+     */
+    retryOnConflict?: boolean;
+}
 
 /** A running (active or paused) experience that blocks a target. */
 export interface ExperienceConflict {
