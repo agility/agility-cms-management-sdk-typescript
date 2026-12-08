@@ -6,7 +6,9 @@ All notable changes to `@agility/management-sdk`. The format follows [Keep a Cha
 
 ## [Unreleased]
 
-Needs a Management API with experience revisions (not on the production API yet): against one without them `revision` is `null`, `expectedRevision` and `clientRequestID` are refused with a 400 (`BadRequestError`), and `updateExperience` sends no `expectedRevision`, so it behaves as it did.
+## [3.0.0-beta.3] - 2026-12-08
+
+A beta for trying these out. Needs a Management API with experience revisions (not on the production API yet): against one without them `revision` is `null`, `expectedRevision` and `clientRequestID` are refused with a 400 (`BadRequestError`), and `updateExperience` sends no `expectedRevision`, so it behaves as it did.
 
 ### Added
 
