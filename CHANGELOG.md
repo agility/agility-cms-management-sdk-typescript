@@ -8,8 +8,14 @@ All notable changes to `@agility/management-sdk`. The format follows [Keep a Cha
 
 ### Added
 
+- **Keyed variant changes (PROD-3288), so an agent can change one variant without touching the others:** `contentMethods.upsertItemVariant(contentID, key, body, guid, locale)` and `removeItemVariant`, and `pageMethods.upsertPageVariant(pageID, key, body, guid, locale)` and `removePageVariant`. Each makes one request to `PUT` or `DELETE .../variants/{key}` (always API v2, new data model) and returns the saved variant, the item's or page's new draft `versionID` and a `diff` (`created`, `removed`, `changedFields` with each field's before and after). An upsert changes only what the body supplies, or creates the variant from `copyOf` (Control by default; refused for a key that already has a variant); nothing is published. `saveContentItem` and `savePage` are unchanged: a `variants` array there still replaces the whole set, and their docs now say so. New types: `ItemVariantUpsertBody`, `ItemVariantChangeResult`, `PageVariantUpsertBody`, `PageVariantChangeResult`, `VariantDiff`, `VariantFieldChange`.
+
 - `ExperienceChange` gains the optional `kind` (`content` or `traffic`), `trafficFrom` and `trafficTo`: a running A/B
   test's traffic share can be raised, and each raise is a marker on its results. Types only; nothing is renamed.
+
+### Fixed
+
+- The `startExperience` doc comment no longer mentions a limit of five active experiences. The rule is one running (active or paused) experience per Component, item or page; pausing the blocker doesn't free the target, only ending it does.
 
 ## [3.0.0-beta.1] - 2026-12-07
 

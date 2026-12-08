@@ -274,8 +274,12 @@ export class PersonalizationMethods {
      *
      * Throws `ConflictError` (409) with the API's message naming what stops it: a running experience that holds the
      * target (see `getExperienceConflicts`), no variants, a variant not published in `locale`, a missing audience,
-     * weights that don't add up to 100, an `endDate` that has passed, the item or page already having 5 active
-     * experiences (or, for an A/B test, an active A/B test already), or the experience already being active or ended.
+     * weights that don't add up to 100, an `endDate` that has passed, or the experience already being active or ended.
+     *
+     * The rule is one running experience per Component, item or page, where running means active OR paused (and the
+     * per-placement rules above). Pausing the blocker does not free the target; only ending it does. When the start is
+     * refused for that reason, the draft is still saved: it can be started once the blocking experience ends. Report the
+     * blocker (the message names it) and leave it alone rather than ending it to make room.
      *
      * @param locale The locale its variants are checked in, such as `en-us`. An experience isn't tied to a locale: in
      * any other locale the manifest carries the variants published there.

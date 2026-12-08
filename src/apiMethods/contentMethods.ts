@@ -1,6 +1,6 @@
 import { Options } from "../models/options";
 import { ClientInstance } from "./clientInstance";
-import { ContentItem, ContentList } from "../models/contentItem";
+import { ContentItem, ContentList, ItemVariantUpsertBody, ItemVariantChangeResult } from "../models/contentItem";
 import { ListItemOrderResult } from "../models/listItemOrderResult";
 import { BatchMethods } from "./batchMethods";
 import { Exception } from "../models/exception";
@@ -253,7 +253,9 @@ export class ContentMethods {
 
     /**
      * Creates (`contentID` -1) or saves a content item. Leave `variants` out to keep what is stored; see
-     * `ContentItem.variants` for the rules. Waits until the batch is processed and returns the item's ID, or with
+     * `ContentItem.variants` for the rules. **A `variants` array REPLACES the whole variant set:** a variant you leave
+     * out is deleted, and the fields you leave out of a variant are emptied. To add a variant or change one variant's
+     * text, use `upsertItemVariant`. Waits until the batch is processed and returns the item's ID, or with
      * `returnBatchId` returns `[batchID]` at once.
      */
     async saveContentItem(contentItem: ContentItem, guid: string, locale: string, returnBatchId: boolean = false): Promise<number[]> {
@@ -276,6 +278,49 @@ export class ContentMethods {
             return contentIDs;
         } catch (err) {
             throw new Exception('Unable to create content.', err);
+        }
+    }
+
+    /**
+     * Adds or changes ONE variant of an item or Component, as a new draft version. The item's other variants, and their
+     * order, are not touched. Prefer this to `saveContentItem` whenever you add a variant or change a variant's text:
+     * `saveContentItem` replaces the whole variant set, so a variant you leave out is deleted and a variant's fields you
+     * leave out are emptied.
+     *
+     * - `key` with no variant makes one, starting from `body.copyOf` (Control by default: Control's fields and its own
+     *   deep copy of every nested list), then applies `body.fields`.
+     * - `key` with a variant changes only the fields in `body.fields` (and `description`); every other field stays.
+     *   `body.copyOf` is refused (400) for a variant that already exists.
+     *
+     * Draft only: it never publishes, and the item's published version doesn't move. The save goes through the item
+     * save, so its rules apply (at most 10 variants, ids never reused, a dynamic page's URL fields stay Control's, no
+     * variants on a nested item). The API waits for the save to finish, so this returns the saved variant, the item's new
+     * `versionID` and a `diff` (`created`, `changedFields` with each field's before and after).
+     *
+     * Needs an instance on the new data model. `Exception` with `statusCode` 404 for an unknown item, 400 for an
+     * unknown field name, a nested-list or gallery field, or a model that doesn't allow variants.
+     */
+    async upsertItemVariant(contentID: number, key: string, body: ItemVariantUpsertBody, guid: string, locale: string): Promise<ItemVariantChangeResult> {
+        try {
+            const resp = await this._clientInstance.executeV2Put(`${locale}/item/${contentID}/variants/${encodeURIComponent(key)}`, guid, this._options.token, body ?? {});
+            return resp.data as ItemVariantChangeResult;
+        } catch (err) {
+            throw new Exception(`Unable to save variant ${key} of content id: ${contentID}`, err);
+        }
+    }
+
+    /**
+     * Removes ONE variant of an item or Component, as a new draft version. The other variants and their order stay as
+     * they are; the removed variant's id is never reused, and its own nested lists have their items deleted. Returns the
+     * removed variant, the item's new `versionID` and a `diff` with `removed: true`. `Exception` with `statusCode` 404
+     * for an unknown item or a key the item has no variant for.
+     */
+    async removeItemVariant(contentID: number, key: string, guid: string, locale: string): Promise<ItemVariantChangeResult> {
+        try {
+            const resp = await this._clientInstance.executeV2Delete(`${locale}/item/${contentID}/variants/${encodeURIComponent(key)}`, guid, this._options.token);
+            return resp.data as ItemVariantChangeResult;
+        } catch (err) {
+            throw new Exception(`Unable to remove variant ${key} of content id: ${contentID}`, err);
         }
     }
 

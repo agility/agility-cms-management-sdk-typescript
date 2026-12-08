@@ -17,6 +17,7 @@ export * from "./models/model";
 export * from "./models/modelAvailability";
 export * from "./models/notification";
 export * from "./models/pageItem";
+export * from "./models/variantChange";
 export * from "./models/geo";
 export * from "./models/pagedResult";
 export * from "./models/search";

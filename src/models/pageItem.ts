@@ -1,3 +1,4 @@
+import { VariantDiff } from "./variantChange";
 import { SeoProperties } from "./contentItem";
 import { GeoProperties } from "./geo";
 
@@ -40,6 +41,9 @@ export class PageItem {
      * On save, the same rule as `ContentItem.variants`: leave it out to keep what is stored (and for a page that never
      * had any), otherwise send the whole set (`[]` removes them all); keep one with `{ id, key }`, rename with its
      * `id` and a new `key`, add one with no `id` (`copyOf: "control"` or another variant's `id`).
+     *
+     * To add one variant or change one variant without sending the set, use `upsertPageVariant` and `removePageVariant`:
+     * a whole-set save deletes a variant you leave out.
      */
     variants?: PageVariant[] | null;
 }
@@ -60,6 +64,34 @@ export class PageVariant {
     zones?: { [key: string]: PageModule[] } | null;
     /** Save only, for a new variant: `"control"`, or the `id` of the variant to copy. */
     copyOf?: "control" | number | null;
+}
+
+/** The body of `upsertPageVariant`: a keyed change to one variant of a page. */
+export interface PageVariantUpsertBody {
+    /** The variant's page title. Left out keeps it. */
+    title?: string;
+    /** Editor-only note, at most 500 characters. Left out keeps it; `""` clears it. */
+    description?: string;
+    /** The SEO values to set. Each value sent replaces that value; the ones left out stay as they are. */
+    seo?: PageVariantSeo;
+    /**
+     * The variant's zones, in the page's own zones shape. Sent, they replace ALL of that variant's zones (a zone left
+     * out is emptied) and no other variant's. Left out keeps the variant's components.
+     */
+    zones?: { [key: string]: PageModule[] };
+    /** A NEW variant only: `"control"` (the default), or the id (or key) of another variant. A key that already has a variant refuses `copyOf` (400). */
+    copyOf?: "control" | number | string;
+}
+
+/** What `upsertPageVariant` and `removePageVariant` return. */
+export interface PageVariantChangeResult {
+    /** The variant as saved (for a removal, as it was before). */
+    variant: PageVariant | null;
+    /** The page's newest version after the call: a new draft version when something changed. Nothing is published. */
+    versionID: number | null;
+    /** The save's batch. */
+    batchID: number | null;
+    diff: VariantDiff;
 }
 
 export class PageVariantSeo {

@@ -209,6 +209,10 @@ export class ClientInstance {
         return await this.getInstance(guid, "v2").post(apiPath, data, { headers: this.headers(token) });
     }
 
+    async executeV2Put(apiPath: string, guid: string, token: string, data?: any) {
+        return await this.getInstance(guid, "v2").put(apiPath, data, { headers: this.headers(token) });
+    }
+
     async executeV2Delete(apiPath: string, guid: string, token: string) {
         return await this.getInstance(guid, "v2").delete(apiPath, { headers: this.headers(token) });
     }

@@ -236,6 +236,7 @@ console.log('Content retrieved:', contentItem.fields.title);
 - Audiences: `listAudiences`, `getAudience`, `saveAudience`, `deleteAudience`
 - Campaigns: `listCampaigns`, `getCampaign`, `saveCampaign`, `deleteCampaign`
 - Manifest: `getExperiencesManifest`
+- One variant at a time (on `contentMethods` and `pageMethods`): `upsertItemVariant`, `removeItemVariant`, `upsertPageVariant`, `removePageVariant`. Each changes one variant as a new draft and returns the saved variant, the new `versionID` and a `diff`; the other variants are not touched. `saveContentItem` and `savePage` replace the whole variant set (a variant left out is deleted), so use these to add a variant or change one variant's text.
 
 Two experiences can't run at once when they could change the same thing on the same page view. Running means active or paused, and variants alone never block. The rules apply per placement: a page experience holds its whole page, an item experience holds the item on every page it is on (or on one page, when it was made on that page), and a visibility experience holds its zone. Drafts can always be saved; only `startExperience` is refused, with a `ConflictError` whose message names the blocking experience. Items in a dynamic page's list can have variants and experiences (their URL field stays on Control); items inside a nested list can't. `getExperienceConflicts` shows what holds a target before you try.
 

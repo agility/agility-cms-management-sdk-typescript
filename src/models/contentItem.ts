@@ -1,3 +1,4 @@
+import { VariantDiff } from "./variantChange";
 import { GeoProperties } from "./geo";
 
 export class ContentItem {
@@ -31,6 +32,9 @@ export class ContentItem {
      * At most 10. Keys start with a letter; letters, digits, `_` and `-`; at most 64 characters; unique ignoring
      * case; never `control`. A nested-list or gallery field can't be set on a variant: it is the item's own.
      * On a classic instance a body with `variants` is refused (400). See `keepVariants`.
+     *
+     * To add one variant or change one variant's fields without sending the set, use `upsertItemVariant` and
+     * `removeItemVariant`: a whole-set save deletes a variant you leave out and empties a variant's fields you leave out.
      */
     variants?: ContentItemVariant[] | null;
 }
@@ -47,6 +51,36 @@ export class ContentItemVariant {
     fields?: { [key: string]: any } | null;
     /** Save only, for a new variant: `"control"`, or the `id` of the variant to start from. */
     copyOf?: "control" | number | null;
+}
+
+/**
+ * The body of `upsertItemVariant`: a keyed change to one variant of an item or Component.
+ */
+export interface ItemVariantUpsertBody {
+    /**
+     * The fields to set, by field name. An existing variant keeps every field left out; a new variant starts from
+     * `copyOf` and each field sent replaces its copied value. A nested-list or gallery field can't be set: a
+     * variant's nested lists are its own, made by the save.
+     */
+    fields?: { [key: string]: any };
+    /** Editor-only note, at most 500 characters. Left out keeps it; `""` clears it. */
+    description?: string;
+    /**
+     * A NEW variant only: `"control"` (the default), or the id (or key) of another variant of the item. The new
+     * variant gets its own deep copy of every nested list. A key that already has a variant refuses `copyOf` (400).
+     */
+    copyOf?: "control" | number | string;
+}
+
+/** What `upsertItemVariant` and `removeItemVariant` return. */
+export interface ItemVariantChangeResult {
+    /** The variant as saved (for a removal, as it was before). */
+    variant: ContentItemVariant | null;
+    /** The item's newest version after the call: a new draft version when something changed. Nothing is published. */
+    versionID: number | null;
+    /** The save's batch. */
+    batchID: number | null;
+    diff: VariantDiff;
 }
 
 export class ContentItemProperties {
