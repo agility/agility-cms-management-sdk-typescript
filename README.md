@@ -2,15 +2,61 @@
 
 ## Table of Contents
 
+- [Which version to use](#which-version-to-use)
 - [About the Management API SDK](#about-the-management-api-sdk)
 - [Getting Started](#getting-started)
 - [Authentication & Setup](./docs/auth.md)
 - [API Method Classes](#api-method-classes)
+- [Personalization](#personalization)
+- [Content usage analytics](#content-usage-analytics)
 - [Examples](#examples)
 - [TypeScript Interfaces](#typescript-interfaces)
 - [Available Enums](#available-enums)
 
 ---
+
+## Which version to use
+
+Agility CMS instances are on one of two data models. The SDK's major versions follow the same split as the Fetch SDK (`@agility/content-fetch`):
+
+| Your instances | `@agility/management-sdk` | `@agility/content-fetch` |
+|---|---|---|
+| Classic data model (every instance today) | **2.x** | 2.x |
+| The new data model | **3.x** | 3.x, from 3.1.0 |
+| Both | **3.x** (it works on Classic too) | per instance |
+
+**3.x works on Classic instances.** With the default `apiVersion: "auto"`, the client asks the Management API once per instance which data model it is on (`GET /api/v1/instance/{guid}/data-model`), remembers the answer, and then sends Classic instances exactly the v1 requests 2.x sent, and new-data-model instances the same calls on API v2. On an API that doesn't have that endpoint yet, every instance is Classic. Set `apiVersion: "v1"` for no lookup at all, or `"v2"` when you know the instance is on the new data model.
+
+**2.x** gets fixes for Classic-only users on the `release/2.x` branch, published under the npm dist-tag `release-2.x` once 3.x is `latest`. It can't write to an instance on the new data model: the API refuses every v1 write there (409).
+
+What changed in 3.0, and how to move from 2.x: [CHANGELOG.md](./CHANGELOG.md).
+
+```typescript
+import * as mgmtApi from "@agility/management-sdk";
+
+const client = new mgmtApi.ApiClient({ token: process.env.AGILITY_PAT, apiVersion: "auto" });
+
+// The same calls on either data model.
+const item = await client.contentMethods.getContentItem(42, guid, "en-us");
+
+// Upload a file (Node: a path, Buffer or stream; browser: a File or Blob).
+const media = await client.assetMethods.uploadFile(guid, "./hero.jpg", {
+    folder: "images/heroes",
+    onProgress: ({ loaded, total }) => console.log(`${loaded} / ${total}`),
+});
+console.log(media.edgeUrl);
+
+// Walk a whole list.
+for await (const post of client.contentMethods.iterateContentList("posts", guid, "en-us")) {
+    console.log(post.contentID);
+}
+```
+
+On the new data model, items and pages carry `properties.guid` and, where they can have them, `variants`. Leave `variants` out of a save to keep what is stored; otherwise send the whole set (`keepVariants(item)` gives the saved ones as `{ id, key }`). `identityMethods.lookup` and `identityMethods.adopt` find and set GUIDs.
+
+### Uploads
+
+`assetMethods.uploadFile(guid, file, options)` takes a path (Node), a `File` or `Blob`, a `Buffer` or byte array, or a readable stream. It names the file and picks its content type, streams a path from disk (Node 19.8+), reports progress, and sends the file again after a transient failure (no answer, 429, 502 to 504; `retries`, default 2). When the Management API offers an upload URL for the instance, the bytes go straight to the instance's Azure storage (one request, or 16 MB blocks above 64 MB) and a `complete` call creates the media item, so the file never passes through the API host. When it doesn't, the file goes through the API's `asset/upload` (multipart), so the largest file is what the API host accepts. The API is asked once per instance. `options.direct = false` always uses `asset/upload`; the result's `route` (`direct` or `multipart`) says which was used. The client machine must be able to reach `*.blob.core.windows.net`. The older `upload(formData, ...)` still works and is deprecated.
 
 ## About the Management API SDK
 
@@ -180,6 +226,98 @@ console.log('Content retrieved:', contentItem.fields.title);
   - Serverless functions (AWS Lambda, Vercel)
   - Environment configuration and security best practices
   - Token management and rotation
+
+## Personalization
+
+`client.personalizationMethods` covers audiences, experiences (personalizations, A/B tests and visibility rules), campaigns and results. It is for instances on the new data model with personalization turned on: the routes exist on API v2 only, so the methods always send v2, and on a Classic instance they throw `NewDataModelRequiredError` before sending anything. Reads need membership of the instance, writes need the Manage permission.
+
+- Experiences: `listExperiences` (filters, search, sort, `skip`/`take`, `typeCounts`), `iterateExperiences`, `getAllExperiences`, `getExperience`, `getExperienceConflicts`, `saveExperience`, `updateExperience` (changes some fields and keeps the rest), `startExperience` (also resumes a paused one), `pauseExperience`, `endExperience`, `promoteExperience`, `deleteExperience`
+- Results: `getExperienceResults`, `getExperienceConversionKeys`, `getExperiencesSummary`, `getPageEngagement`, `getItemEngagement`
+- Audiences: `listAudiences`, `getAudience`, `saveAudience`, `deleteAudience`
+- Campaigns: `listCampaigns`, `getCampaign`, `saveCampaign`, `deleteCampaign`
+- Manifest: `getExperiencesManifest`
+- One variant at a time (on `contentMethods` and `pageMethods`): `upsertItemVariant`, `removeItemVariant`, `upsertPageVariant`, `removePageVariant`. Each changes one variant as a new draft and returns the saved variant, the new `versionID` and a `diff`; the other variants are not touched. `saveContentItem` and `savePage` replace the whole variant set (a variant left out is deleted), so use these to add a variant or change one variant's text.
+
+Two experiences can't run at once when they could change the same thing on the same page view. Running means active or paused, and variants alone never block. The rules apply per placement: a page experience holds its whole page, an item experience holds the item on every page it is on (or on one page, when it was made on that page), and a visibility experience holds its zone. Drafts can always be saved; only `startExperience` is refused, with a `ConflictError` whose message names the blocking experience. Items in a dynamic page's list can have variants and experiences (their URL field stays on Control); items inside a nested list can't. `getExperienceConflicts` shows what holds a target before you try.
+
+```typescript
+import * as mgmtApi from '@agility/management-sdk';
+
+const options = new mgmtApi.Options();
+options.token = 'your-access-token';
+const client = new mgmtApi.ApiClient(options);
+const guid = 'your-instance-guid';
+const locale = 'en-us';
+
+// 1. An audience: visitors from Canada.
+const audience = await client.personalizationMethods.saveAudience(guid, {
+  name: 'Canadian visitors',
+  rules: { version: 1, match: 'all', rules: [{ type: 'country', op: 'eq', value: 'CA' }] },
+});
+
+// 2. An A/B test on an item. The item's variants are part of the item (its model must allow variants).
+const item = await client.contentMethods.getContentItem(contentID, guid, locale);
+await client.contentMethods.saveContentItem({
+  ...item,
+  variants: [...(mgmtApi.keepVariants(item) ?? []), { key: 'b', fields: { ...item.fields, title: 'A new headline' } }],
+}, guid, locale);
+await client.contentMethods.publishContent(contentID, guid, locale);
+
+const test = await client.personalizationMethods.saveExperience(guid, {
+  name: 'Headline test',
+  type: 'experiment',
+  baselineContentID: contentID,
+  controlWeight: 50,
+  variants: [{ variantKey: 'b', weight: 50 }],
+  conversionKey: 'signup',
+});
+
+// 3. Is anything running that would stop it?
+const blockers = await client.personalizationMethods.getExperienceConflicts(guid, { baselineContentID: contentID });
+
+// 4. Start it. A ConflictError names the experience that blocks it.
+if (blockers.length === 0) {
+  try {
+    await client.personalizationMethods.startExperience(guid, test.experienceID, locale);
+  } catch (err) {
+    if (err instanceof mgmtApi.ConflictError) console.log(err.apiMessage);
+    else throw err;
+  }
+}
+
+// 5. Change one thing about it. `updateExperience` keeps every field you don't name (priority, variants, dates);
+//    `saveExperience` would reset them. A null clears a field that allows it.
+await client.personalizationMethods.updateExperience(guid, test.experienceID, { name: 'Headline test, round 2', description: null });
+
+// 6. Later: the results, per arm.
+const results = await client.personalizationMethods.getExperienceResults(guid, test.experienceID);
+for (const arm of results.arms) console.log(arm.variantKey, arm.visitors, arm.conversions);
+```
+
+Every personalization route is documented on the methods themselves (TSDoc).
+
+## Content usage analytics
+
+`client.analyticsMethods` reads how often the instance's content is requested through the CDN, from the CDN's request logs added up by day (UTC). It is for instances on the new data model: the routes exist on API v2 only, so the methods always send v2, and on a Classic instance they throw `NewDataModelRequiredError` before sending anything. Every method is a read, open to any member of the instance. There is no personalization switch on these routes.
+
+- `getUsageTop(guid, { from, to, locale, type, take })`: the most requested items, pages and lists, most requested first. `type` is `item`, `page` or `list` (left out, all three); `take` is 1 to 100 (the API sends 20 when it is left out).
+- `getUsageItem(guid, contentID, { from, to, locale })` and `getUsagePage(guid, pageID, { from, to, locale })`: one item's or page's totals and a row for every day.
+- `getUsageSummary(guid, { from, to })`: all the instance's CDN requests, by kind of request, by who asked (human, bot, AI agent, unknown) and by day.
+
+`from` and `to` are days as `YYYY-MM-DD` (UTC), both included. Left out, the window is the last 30 days; it can be 400 days at most. A request is one call to the CDN, so a site that renders on a server counts once for many visitors; these are not page views. The AI numbers count only agents that name themselves in their user agent, so they are a floor. The API keeps a read for five minutes. A bad query is a `BadRequestError` whose message says what to send, and a `503` means the environment has no analytics or it can't be reached right now.
+
+```typescript
+const top = await client.analyticsMethods.getUsageTop(guid, { type: 'page', take: 10, from: '2026-12-01', to: '2026-12-07' });
+for (const row of top.items) console.log(row.rank, row.title ?? row.key, row.requests, row.cacheHitRatio);
+
+const page = await client.analyticsMethods.getUsagePage(guid, pageID);
+console.log(page.totals.requests, page.daily.map((d) => d.requests));
+
+const summary = await client.analyticsMethods.getUsageSummary(guid);
+for (const c of summary.byTrafficClass) console.log(c.trafficClass, c.requests, c.share);
+```
+
+The results of experiences and the engagement of a page or item are in `client.personalizationMethods` (see above).
 
 ## Examples
 
@@ -387,15 +525,21 @@ interface EnumInfo {
 
 ## Error Handling
 
-All methods throw exceptions on failure:
+Every method throws an `Exception` on failure. Its message names what failed and, when the API answered, its status and message. An error from the API is one of these subclasses, by status: `BadRequestError` (400), `AuthenticationError` (401), `PermissionDeniedError` (403), `NotFoundError` (404), `ConflictError` (409), `RateLimitError` (429), `InternalServerError` (500 and up), or `ConnectionError` (no answer). A method that waits for a batch throws `BatchTimeoutError` (with the batch) when it stops waiting, and `BatchFailedException` when items in the batch failed.
 
 ```typescript
+import { NotFoundError, ConflictError } from "@agility/management-sdk";
+
 try {
-    const batch = await client.batchMethods.getBatch(123, 'instance-guid');
+    const item = await client.contentMethods.getContentItem(123, guid, "en-us");
 } catch (error) {
-    console.error('Failed to get batch:', error.message);
+    if (error instanceof NotFoundError) { /* no such item */ }
+    else if (error instanceof ConflictError) console.error(error.apiMessage);
+    else throw error;
 }
 ```
+
+Batch waits: `options.duration` (ms between checks, default 2000) and `options.retryCount` (most checks, default 300). `options.timeoutMs` limits each request; `options.onRequest` is called after every request with its method, URL, API version, status and time, for logging.
 
 ## License
 

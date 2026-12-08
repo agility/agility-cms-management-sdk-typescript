@@ -1,9 +1,10 @@
 import { Options } from "../models/options";
 import { ClientInstance } from "./clientInstance";
-import { ContentItem, ContentList } from "../models/contentItem";
+import { ContentItem, ContentList, ItemVariantUpsertBody, ItemVariantChangeResult } from "../models/contentItem";
 import { ListItemOrderResult } from "../models/listItemOrderResult";
 import { BatchMethods } from "./batchMethods";
 import { Exception } from "../models/exception";
+import { commentsQuery } from "../util/queryString";
 import { BatchFailedException } from "../models/batchFailedException";
 import { ContentListFilterModel } from "../models/contentListFilterModel";
 import { ContentItemHistory } from "../models/contentItemHistory";
@@ -23,6 +24,10 @@ export class ContentMethods {
         this._batchMethods = new BatchMethods(this._options);
     }
 
+    /**
+     * One content item in a locale: its `fields`, `properties` (with `guid` on the new data model), SEO and GEO, and
+     * its `variants` where it can have them.
+     */
     async getContentItem(contentID: number, guid: string, locale: string) {
         try {
             let apiPath = `${locale}/item/${contentID}`;
@@ -34,9 +39,14 @@ export class ContentMethods {
         }
     }
 
+    /**
+     * Publishes a content item in a locale (on the new data model its variants go with it). Waits until the batch is
+     * processed and returns the content IDs, or with `returnBatchId` returns `[batchID]` at once. `comments` is
+     * stored on the batch.
+     */
     async publishContent(contentID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/item/${contentID}/publish?comments=${comments}`;
+            let apiPath = `${locale}/item/${contentID}/publish${commentsQuery(comments)}`;
             const resp = await this._clientInstance.executeGet(apiPath, guid, this._options.token);
 
             let batchID = resp.data as number;
@@ -58,9 +68,14 @@ export class ContentMethods {
         }
     }
 
+    /**
+     * Unpublishes a content item in a locale. Waits until the batch is processed and returns the content IDs, or
+     * with `returnBatchId` returns `[batchID]` at once. `comments` is stored on the batch.
+     * @deprecated Use `unpublishContent`, the same call with a clearer name.
+     */
     async unPublishContent(contentID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/item/${contentID}/unpublish?comments=${comments}`;
+            let apiPath = `${locale}/item/${contentID}/unpublish${commentsQuery(comments)}`;
             const resp = await this._clientInstance.executeGet(apiPath, guid, this._options.token);
 
             let batchID = resp.data as number;
@@ -123,9 +138,14 @@ export class ContentMethods {
         }
     }
 
+    /**
+     * Requests approval for a content item (workflow). Waits until the batch is processed and returns the content
+     * IDs, or with `returnBatchId` returns `[batchID]` at once. `comments` is stored on the batch.
+     * @deprecated Use `requestContentApproval`, the same call with a clearer name.
+     */
     async contentRequestApproval(contentID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/item/${contentID}/request-approval?comments=${comments}`;
+            let apiPath = `${locale}/item/${contentID}/request-approval${commentsQuery(comments)}`;
             const resp = await this._clientInstance.executeGet(apiPath, guid, this._options.token);
 
             let batchID = resp.data as number;
@@ -147,9 +167,13 @@ export class ContentMethods {
         }
     }
 
+    /**
+     * Approves a content item (workflow). Waits until the batch is processed and returns the content IDs, or with
+     * `returnBatchId` returns `[batchID]` at once. `comments` is stored on the batch.
+     */
     async approveContent(contentID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/item/${contentID}/approve?comments=${comments}`;
+            let apiPath = `${locale}/item/${contentID}/approve${commentsQuery(comments)}`;
             const resp = await this._clientInstance.executeGet(apiPath, guid, this._options.token);
 
             let batchID = resp.data as number;
@@ -171,9 +195,13 @@ export class ContentMethods {
         }
     }
 
+    /**
+     * Declines a content item (workflow). Waits until the batch is processed and returns the content IDs, or with
+     * `returnBatchId` returns `[batchID]` at once. `comments` is stored on the batch.
+     */
     async declineContent(contentID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/item/${contentID}/decline?comments=${comments}`;
+            let apiPath = `${locale}/item/${contentID}/decline${commentsQuery(comments)}`;
             const resp = await this._clientInstance.executeGet(apiPath, guid, this._options.token);
 
             let batchID = resp.data as number;
@@ -195,9 +223,13 @@ export class ContentMethods {
         }
     }
 
+    /**
+     * Deletes a content item in a locale. Waits until the batch is processed and returns the content IDs, or with
+     * `returnBatchId` returns `[batchID]` at once. `comments` is stored on the batch.
+     */
     async deleteContent(contentID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/item/${contentID}?comments=${comments}`;
+            let apiPath = `${locale}/item/${contentID}${commentsQuery(comments)}`;
             const resp = await this._clientInstance.executeDelete(apiPath, guid, this._options.token);
 
             let batchID = resp.data as number;
@@ -219,6 +251,13 @@ export class ContentMethods {
         }
     }
 
+    /**
+     * Creates (`contentID` -1) or saves a content item. Leave `variants` out to keep what is stored; see
+     * `ContentItem.variants` for the rules. **A `variants` array REPLACES the whole variant set:** a variant you leave
+     * out is deleted, and the fields you leave out of a variant are emptied. To add a variant or change one variant's
+     * text, use `upsertItemVariant`. Waits until the batch is processed and returns the item's ID, or with
+     * `returnBatchId` returns `[batchID]` at once.
+     */
     async saveContentItem(contentItem: ContentItem, guid: string, locale: string, returnBatchId: boolean = false): Promise<number[]> {
         try {
             let apiPath = `${locale}/item`;
@@ -242,6 +281,52 @@ export class ContentMethods {
         }
     }
 
+    /**
+     * Adds or changes ONE variant of an item or Component, as a new draft version. The item's other variants, and their
+     * order, are not touched. Prefer this to `saveContentItem` whenever you add a variant or change a variant's text:
+     * `saveContentItem` replaces the whole variant set, so a variant you leave out is deleted and a variant's fields you
+     * leave out are emptied.
+     *
+     * - `key` with no variant makes one, starting from `body.copyOf` (Control by default: Control's fields and its own
+     *   deep copy of every nested list), then applies `body.fields`.
+     * - `key` with a variant changes only the fields in `body.fields` (and `description`); every other field stays.
+     *   `body.copyOf` is refused (400) for a variant that already exists.
+     *
+     * Draft only: it never publishes, and the item's published version doesn't move. The save goes through the item
+     * save, so its rules apply (at most 10 variants, ids never reused, a dynamic page's URL fields stay Control's, no
+     * variants on a nested item). The API waits for the save to finish, so this returns the saved variant, the item's new
+     * `versionID` and a `diff` (`created`, `changedFields` with each field's before and after).
+     *
+     * Needs an instance on the new data model. `Exception` with `statusCode` 404 for an unknown item, 400 for an
+     * unknown field name, a nested-list or gallery field, or a model that doesn't allow variants.
+     */
+    async upsertItemVariant(contentID: number, key: string, body: ItemVariantUpsertBody, guid: string, locale: string): Promise<ItemVariantChangeResult> {
+        try {
+            const resp = await this._clientInstance.executeV2Put(`${locale}/item/${contentID}/variants/${encodeURIComponent(key)}`, guid, this._options.token, body ?? {});
+            return resp.data as ItemVariantChangeResult;
+        } catch (err) {
+            throw new Exception(`Unable to save variant ${key} of content id: ${contentID}`, err);
+        }
+    }
+
+    /**
+     * Removes ONE variant of an item or Component, as a new draft version. The other variants and their order stay as
+     * they are; the removed variant's id is never reused, and its own nested lists have their items deleted. Returns the
+     * removed variant, the item's new `versionID` and a `diff` with `removed: true`. `Exception` with `statusCode` 404
+     * for an unknown item or a key the item has no variant for.
+     */
+    async removeItemVariant(contentID: number, key: string, guid: string, locale: string): Promise<ItemVariantChangeResult> {
+        try {
+            const resp = await this._clientInstance.executeV2Delete(`${locale}/item/${contentID}/variants/${encodeURIComponent(key)}`, guid, this._options.token);
+            return resp.data as ItemVariantChangeResult;
+        } catch (err) {
+            throw new Exception(`Unable to remove variant ${key} of content id: ${contentID}`, err);
+        }
+    }
+
+    /**
+     * Creates or saves several content items in one batch. Waits as `saveContentItem` does and returns their IDs.
+     */
     async saveContentItems(contentItems: ContentItem[], guid: string, locale: string, returnBatchId: boolean = false): Promise<number[]> {
         try {
             let apiPath = `${locale}/item/multi`;
@@ -266,6 +351,10 @@ export class ContentMethods {
         }
     }
 
+    /**
+     * One page of a content list's items, by its reference name, through the API's GET list route. Prefer
+     * `getContentList` (POST), which also takes a filter object and `showDeleted`.
+     */
     async getContentItems(referenceName: string, guid: string, locale: string, listParams: ListParams) {
         try {
             const queryParams = buildQueryString({
@@ -286,6 +375,10 @@ export class ContentMethods {
         }
     }
 
+    /**
+     * One page of a content list's items, by its reference name: `listParams` gives take, skip, sort and fields,
+     * `filterObject` filters. See `iterateContentList` to walk every page.
+     */
     async getContentList(referenceName: string, guid: string, locale: string, listParams: ListParams, filterObject: ContentListFilterModel = null) {
         try {
             const queryParams = buildQueryString({
@@ -333,6 +426,10 @@ export class ContentMethods {
         }
     }
 
+    /**
+     * A content item's versions in a locale, newest first. Note the argument order: locale, guid, contentID (kept
+     * from 2.x).
+     */
     async getContentHistory(locale: string, guid: string, contentID: number, take: number = 50, skip: number = 0) {
         try {
             let apiPath = `${locale}/item/${contentID}/history?take=${take}&skip=${skip}`;
@@ -344,6 +441,9 @@ export class ContentMethods {
         }
     }
 
+    /**
+     * A content item's comments in a locale. Note the argument order: locale, guid, contentID (kept from 2.x).
+     */
     async getContentComments(locale: string, guid: string, contentID: number, take: number = 50, skip: number = 0) {
         try {
             let apiPath = `${locale}/item/${contentID}/comments?take=${take}&skip=${skip}`;
@@ -352,6 +452,35 @@ export class ContentMethods {
             return resp.data as ItemComments;
         } catch (err) {
             throw new Exception(`Unable to retrieve comments for contentID: ${contentID}`)
+        }
+    }
+
+    /** Unpublishes a content item in a locale. Waits as `publishContent` does. */
+    async unpublishContent(contentID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
+        return this.unPublishContent(contentID, guid, locale, comments, returnBatchId);
+    }
+
+    /** Requests approval for a content item (workflow). Waits as `publishContent` does. */
+    async requestContentApproval(contentID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
+        return this.contentRequestApproval(contentID, guid, locale, comments, returnBatchId);
+    }
+
+    /**
+     * Every item of a content list, a page at a time (`pageSize`, default 100, at most 250), for `for await`:
+     *
+     *     for await (const item of client.contentMethods.iterateContentList("posts", guid, "en-us")) { ... }
+     *
+     * Stops after the last page. `filterObject` and the list options are those of `getContentList`.
+     */
+    async *iterateContentList(referenceName: string, guid: string, locale: string, options: { pageSize?: number; fields?: string; sortField?: string; sortDirection?: string; showDeleted?: boolean; filterObject?: ContentListFilterModel } = {}): AsyncGenerator<ContentItem> {
+        const take = Math.min(Math.max(options.pageSize ?? 100, 1), 250);
+        for (let skip = 0; ; skip += take) {
+            const params = Object.assign(new ListParams(), { take, skip, fields: options.fields ?? '', sortField: options.sortField ?? '', sortDirection: options.sortDirection ?? '', showDeleted: options.showDeleted ?? false });
+            const page = await this.getContentList(referenceName, guid, locale, params, options.filterObject ?? null);
+            const items = (page?.items ?? []) as ContentItem[];
+            for (const item of items) yield item;
+            const total = page?.totalCount ?? 0;
+            if (items.length < take || skip + items.length >= total) return;
         }
     }
 }

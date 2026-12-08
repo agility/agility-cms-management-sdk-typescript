@@ -1,7 +1,7 @@
 {
   "name": "@agility/management-sdk",
-  "version": "0.3.0-beta.0",
-  "description": "Agility CMS Tyescript SDK for Management API.",
+  "version": "3.0.0-beta.3",
+  "description": "Agility CMS TypeScript SDK for the Management API.",
   "repository": {
     "type": "git",
     "url": "https://github.com/agility/agility-cms-management-sdk-typescript.git"
@@ -14,8 +14,8 @@
   "scripts": {
     "clean": "git clean -Xf && rm -rf ./dist",
     "build": "tsc",
-    "prepare": "yarn build",
-    "test": "tsc && node --test 'test/**/*.test.js'"
+    "prepare": "tsc",
+    "test": "tsc && tsc -p test/types && node --test 'test/**/*.test.js'"
   },
   "keywords": [
     "typescript",
@@ -33,10 +33,13 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "axios": "^0.27.2"
+    "axios": "^1.22.0"
   },
   "devDependencies": {
     "@types/node": "^18.11.9",
     "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

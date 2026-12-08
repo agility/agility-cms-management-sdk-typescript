@@ -26,3 +26,12 @@ export function buildQueryString(params: Record<string, any>): string {
     return queryParams.length > 0 ? `?${queryParams.join('&')}` : '';
 }
 
+
+
+/**
+ * `?comments=...` for a workflow call, or nothing when there is no comment. (2.x sent `?comments=null`, which the
+ * API stored as the text "null".)
+ */
+export function commentsQuery(comments?: string | null): string {
+    return comments == null || comments === "" ? "" : `?comments=${encodeURIComponent(comments)}`;
+}

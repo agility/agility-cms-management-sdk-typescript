@@ -22,6 +22,17 @@ export class Model {
      * Management API's `model/{id}/visibility` route isn't in this SDK yet). Older API versions don't return it.
      */
     isVisible?: boolean | null;
+    /**
+     * The permanent GUID (instances on the new data model, PROD-3533): the same in every locale and version, and
+     * kept when the row is copied to another instance. Left out where the instance doesn't store GUIDs yet. On a
+     * create it is optional (the GUID to give the new row; 409 when another row already has it); a save never changes it.
+     */
+    guid?: string | null;
+    /**
+     * Whether items of the model can have variants ("Allow variants", instances on the new data model). Saving it
+     * on for a classic instance is refused (409). Older API versions don't return it.
+     */
+    allowVariants?: boolean | null;
 }
 
 export class ModelField {

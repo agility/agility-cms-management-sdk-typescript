@@ -23,6 +23,12 @@ export class Container {
     defaultPage: string | null;
     isPublished: boolean | null;
     schemaTitle: string | null;
+    /**
+     * The permanent GUID (instances on the new data model, PROD-3533): the same in every locale and version, and
+     * kept when the row is copied to another instance. Left out where the instance doesn't store GUIDs yet. On a
+     * create it is optional (the GUID to give the new row; 409 when another row already has it); a save never changes it.
+     */
+    guid?: string | null;
     allowClientSideSave: boolean | null;
     defaultSortColumn: string | null;
     defaultSortDirection: string | null;
