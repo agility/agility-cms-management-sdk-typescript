@@ -10,11 +10,13 @@ import { buildQueryString } from "../util/queryString";
 import { ClientInstance } from "./clientInstance";
 
 /**
- * True for the 409 the API sends when a save's `expectedRevision` is stale: it is the only 409 that carries
- * `currentRevision`, so a taken name or a locked running test is not mistaken for it.
+ * True for the 409 the API sends when a save's `expectedRevision` is stale: it carries `currentRevision` and says
+ * "changed since you read it", so a taken name or a locked running test is not mistaken for it.
  */
 function isRevisionConflict(err: unknown): boolean {
-    return err instanceof ConflictError && typeof (err.responseData as { currentRevision?: unknown } | undefined)?.currentRevision === "string";
+    if (!(err instanceof ConflictError)) return false;
+    const data = err.responseData as { currentRevision?: unknown } | undefined;
+    return typeof data?.currentRevision === "string" || /changed since you read it/i.test(err.apiMessage ?? "");
 }
 
 /** The most experiences one page of `listExperiences` returns. */
