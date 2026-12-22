@@ -446,7 +446,7 @@ export class PageMethods {
      */
     async upsertPageVariant(pageID: number, key: string, body: PageVariantUpsertBody, guid: string, locale: string): Promise<PageVariantChangeResult> {
         try {
-            const resp = await this._clientInstance.executeV2Put(`${locale}/page/${pageID}/variants/${encodeURIComponent(key)}`, guid, this._options.token, body ?? {});
+            const resp = await this._clientInstance.executeV3Put(`${locale}/page/${pageID}/variants/${encodeURIComponent(key)}`, guid, this._options.token, body ?? {});
             return resp.data as PageVariantChangeResult;
         } catch (err) {
             throw new Exception(`Unable to save variant ${key} of pageID: ${pageID}`, err);
@@ -460,7 +460,7 @@ export class PageMethods {
      */
     async removePageVariant(pageID: number, key: string, guid: string, locale: string): Promise<PageVariantChangeResult> {
         try {
-            const resp = await this._clientInstance.executeV2Delete(`${locale}/page/${pageID}/variants/${encodeURIComponent(key)}`, guid, this._options.token);
+            const resp = await this._clientInstance.executeV3Delete(`${locale}/page/${pageID}/variants/${encodeURIComponent(key)}`, guid, this._options.token);
             return resp.data as PageVariantChangeResult;
         } catch (err) {
             throw new Exception(`Unable to remove variant ${key} of pageID: ${pageID}`, err);

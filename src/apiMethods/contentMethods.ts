@@ -302,7 +302,7 @@ export class ContentMethods {
      */
     async upsertItemVariant(contentID: number, key: string, body: ItemVariantUpsertBody, guid: string, locale: string): Promise<ItemVariantChangeResult> {
         try {
-            const resp = await this._clientInstance.executeV2Put(`${locale}/item/${contentID}/variants/${encodeURIComponent(key)}`, guid, this._options.token, body ?? {});
+            const resp = await this._clientInstance.executeV3Put(`${locale}/item/${contentID}/variants/${encodeURIComponent(key)}`, guid, this._options.token, body ?? {});
             return resp.data as ItemVariantChangeResult;
         } catch (err) {
             throw new Exception(`Unable to save variant ${key} of content id: ${contentID}`, err);
@@ -317,7 +317,7 @@ export class ContentMethods {
      */
     async removeItemVariant(contentID: number, key: string, guid: string, locale: string): Promise<ItemVariantChangeResult> {
         try {
-            const resp = await this._clientInstance.executeV2Delete(`${locale}/item/${contentID}/variants/${encodeURIComponent(key)}`, guid, this._options.token);
+            const resp = await this._clientInstance.executeV3Delete(`${locale}/item/${contentID}/variants/${encodeURIComponent(key)}`, guid, this._options.token);
             return resp.data as ItemVariantChangeResult;
         } catch (err) {
             throw new Exception(`Unable to remove variant ${key} of content id: ${contentID}`, err);

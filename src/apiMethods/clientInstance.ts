@@ -1,6 +1,15 @@
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios';
 import { ManagementApiVersion, Options, RequestEvent } from "../models/options";
+import { UnsupportedApiVersionError } from "../models/exception";
 import { CLASSIC_DATA_MODEL, InstanceDataModel, dataModelCacheFor, toInstanceDataModel } from "./dataModel";
+
+/** v2 was renumbered to v3 and no longer exists on the Management API. */
+function assertSupportedApiVersion(options: Options) {
+    if ((options?.apiVersion as string) === "v2") {
+        throw new UnsupportedApiVersionError(
+            `apiVersion "v2" no longer exists on the Management API. Use apiVersion "v3" (or "auto", the default) for instances on the new data model.`);
+    }
+}
 
 export class ClientInstance {
 
@@ -9,6 +18,7 @@ export class ClientInstance {
 
     constructor(options: Options) {
         this._options = options;
+        assertSupportedApiVersion(options);
 
         // Local development only: trust any certificate when NODE_TLS_REJECT_UNAUTHORIZED=0. Loaded lazily so a
         // browser bundle never needs Node's https module.
@@ -145,15 +155,16 @@ export class ClientInstance {
      * model; a write the API refuses there is sent again once the lookup answers, see `send`).
      */
     async resolveApiVersion(guid: string, refresh = false): Promise<ManagementApiVersion> {
+        assertSupportedApiVersion(this._options);
         const pinned = this._options.apiVersion;
-        if (pinned === "v1" || pinned === "v2") return pinned;
+        if (pinned === "v1" || pinned === "v3") return pinned;
         const model = await dataModelCacheFor(this._options).get(guid, () => this.lookupDataModel(guid), refresh);
         return model?.apiVersion ?? "v1";
     }
 
     /**
      * Sends one instance call on the version `resolveApiVersion` picks. With `auto`, a 409 means the API may have
-     * refused the version (a v1 write on the new data model, or a v2 call on a classic instance): the data model
+     * refused the version (a v1 write on the new data model, or a v3 call on a classic instance): the data model
      * is asked for again, and only when it now names the other version is the call sent once more on it. Nothing
      * reads the error text. Every other answer, and a 409 the data model doesn't explain, is returned or thrown as
      * the API gave it.
@@ -163,7 +174,7 @@ export class ClientInstance {
         try {
             return await call(this.getInstance(guid, version));
         } catch (err) {
-            if (this._options.apiVersion === "v1" || this._options.apiVersion === "v2") throw err;
+            if (this._options.apiVersion === "v1" || this._options.apiVersion === "v3") throw err;
             if ((err as any)?.response?.status !== 409) throw err;
             const now = await this.resolveApiVersion(guid, true);
             if (now === version) throw err;
@@ -197,30 +208,30 @@ export class ClientInstance {
     }
 
     /**
-     * The calls below are for routes that exist on API v2 only (personalization). They always use v2, whatever
+     * The calls below are for routes that exist on API v3 only (personalization). They always use v3, whatever
      * `options.apiVersion` says, and don't retry on a 409: there a 409 is the API's answer about the data
      * (a blocking experience), not about the API version.
      */
-    async executeV2Get(apiPath: string, guid: string, token: string, config?: AxiosRequestConfig) {
-        return await this.getInstance(guid, "v2").get(apiPath, { ...config, headers: this.headers(token) });
+    async executeV3Get(apiPath: string, guid: string, token: string, config?: AxiosRequestConfig) {
+        return await this.getInstance(guid, "v3").get(apiPath, { ...config, headers: this.headers(token) });
     }
 
-    async executeV2Post(apiPath: string, guid: string, token: string, data?: any) {
-        return await this.getInstance(guid, "v2").post(apiPath, data, { headers: this.headers(token) });
+    async executeV3Post(apiPath: string, guid: string, token: string, data?: any) {
+        return await this.getInstance(guid, "v3").post(apiPath, data, { headers: this.headers(token) });
     }
 
-    async executeV2Put(apiPath: string, guid: string, token: string, data?: any) {
-        return await this.getInstance(guid, "v2").put(apiPath, data, { headers: this.headers(token) });
+    async executeV3Put(apiPath: string, guid: string, token: string, data?: any) {
+        return await this.getInstance(guid, "v3").put(apiPath, data, { headers: this.headers(token) });
     }
 
-    async executeV2Delete(apiPath: string, guid: string, token: string) {
-        return await this.getInstance(guid, "v2").delete(apiPath, { headers: this.headers(token) });
+    async executeV3Delete(apiPath: string, guid: string, token: string) {
+        return await this.getInstance(guid, "v3").delete(apiPath, { headers: this.headers(token) });
     }
 
     /**
-     * The instance's data model for a v2-only method: the answer remembered for these options, or asked of the
+     * The instance's data model for a v3-only method: the answer remembered for these options, or asked of the
      * API once. `undefined` when the lookup failed (the caller goes on and lets the API answer). Not used when
-     * `options.apiVersion` is pinned to `v2`, which means "no lookup".
+     * `options.apiVersion` is pinned to `v3`, which means "no lookup".
      */
     async knownDataModel(guid: string): Promise<InstanceDataModel | undefined> {
         return await dataModelCacheFor(this._options).get(guid, () => this.lookupDataModel(guid));

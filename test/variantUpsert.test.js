@@ -40,13 +40,13 @@ const changed = {
     diff: { created: false, changedFields: [{ field: "title", before: "Old", after: "New" }] },
 };
 
-test("upsertItemVariant PUTs the body to item/{id}/variants/{key} on v2 and returns the answer", async () => {
+test("upsertItemVariant PUTs the body to item/{id}/variants/{key} on v3 and returns the answer", async () => {
     reply = { status: 200, body: changed };
     const result = await api().contentMethods.upsertItemVariant(129, "a", { fields: { title: "New" }, description: "for finance" }, G, "en-us");
 
     assert.equal(requests.length, 1);
     assert.equal(requests[0].method, "PUT");
-    assert.equal(requests[0].url, `/api/v2/instance/${G}/en-us/item/129/variants/a`);
+    assert.equal(requests[0].url, `/api/v3/instance/${G}/en-us/item/129/variants/a`);
     assert.equal(requests[0].headers.authorization, "Bearer test-token");
     assert.deepEqual(JSON.parse(requests[0].raw), { fields: { title: "New" }, description: "for finance" });
     assert.equal(result.versionID, 912);
@@ -57,21 +57,21 @@ test("upsertItemVariant PUTs the body to item/{id}/variants/{key} on v2 and retu
 test("upsertItemVariant sends copyOf for a new variant, and encodes the key", async () => {
     reply = { status: 200, body: { ...changed, diff: { created: true, changedFields: [] } } };
     const result = await api().contentMethods.upsertItemVariant(129, "ünï key", { copyOf: 2 }, G, "en-us");
-    assert.equal(requests[0].url, `/api/v2/instance/${G}/en-us/item/129/variants/${encodeURIComponent("ünï key")}`);
+    assert.equal(requests[0].url, `/api/v3/instance/${G}/en-us/item/129/variants/${encodeURIComponent("ünï key")}`);
     assert.deepEqual(JSON.parse(requests[0].raw), { copyOf: 2 });
     assert.equal(result.diff.created, true);
 });
 
-test("upsertItemVariant sends v2 even when apiVersion is v1", async () => {
+test("upsertItemVariant sends v3 even when apiVersion is v1", async () => {
     await api({ apiVersion: "v1" }).contentMethods.upsertItemVariant(5, "a", {}, G, "en-us");
-    assert.equal(requests[0].url, `/api/v2/instance/${G}/en-us/item/5/variants/a`);
+    assert.equal(requests[0].url, `/api/v3/instance/${G}/en-us/item/5/variants/a`);
 });
 
 test("removeItemVariant DELETEs item/{id}/variants/{key}", async () => {
     reply = { status: 200, body: { variant: { id: 2, key: "b" }, versionID: 913, batchID: 78, diff: { created: false, removed: true, changedFields: [] } } };
     const result = await api().contentMethods.removeItemVariant(129, "b", G, "en-us");
     assert.equal(requests[0].method, "DELETE");
-    assert.equal(requests[0].url, `/api/v2/instance/${G}/en-us/item/129/variants/b`);
+    assert.equal(requests[0].url, `/api/v3/instance/${G}/en-us/item/129/variants/b`);
     assert.equal(result.diff.removed, true);
 });
 
@@ -97,7 +97,7 @@ test("upsertPageVariant PUTs to page/{id}/variants/{key}", async () => {
     reply = { status: 200, body: { variant: { id: 1, key: "a", title: "New" }, versionID: 55, batchID: 9, diff: { created: false, changedFields: [{ field: "title", before: "Old", after: "New" }] } } };
     const result = await api().pageMethods.upsertPageVariant(14, "a", { title: "New", seo: { metaKeywords: "k" } }, G, "en-us");
     assert.equal(requests[0].method, "PUT");
-    assert.equal(requests[0].url, `/api/v2/instance/${G}/en-us/page/14/variants/a`);
+    assert.equal(requests[0].url, `/api/v3/instance/${G}/en-us/page/14/variants/a`);
     assert.deepEqual(JSON.parse(requests[0].raw), { title: "New", seo: { metaKeywords: "k" } });
     assert.equal(result.versionID, 55);
     assert.equal(result.diff.changedFields[0].field, "title");
@@ -107,7 +107,7 @@ test("removePageVariant DELETEs page/{id}/variants/{key}", async () => {
     reply = { status: 200, body: { variant: { id: 2, key: "b" }, versionID: 56, batchID: 10, diff: { created: false, removed: true, changedFields: [] } } };
     const result = await api().pageMethods.removePageVariant(14, "b", G, "en-us");
     assert.equal(requests[0].method, "DELETE");
-    assert.equal(requests[0].url, `/api/v2/instance/${G}/en-us/page/14/variants/b`);
+    assert.equal(requests[0].url, `/api/v3/instance/${G}/en-us/page/14/variants/b`);
     assert.equal(result.diff.removed, true);
 });
 

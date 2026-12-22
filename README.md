@@ -25,7 +25,7 @@ Agility CMS instances are on one of two data models. The SDK's major versions fo
 | The new data model | **3.x** | 3.x, from 3.1.0 |
 | Both | **3.x** (it works on Classic too) | per instance |
 
-**3.x works on Classic instances.** With the default `apiVersion: "auto"`, the client asks the Management API once per instance which data model it is on (`GET /api/v1/instance/{guid}/data-model`), remembers the answer, and then sends Classic instances exactly the v1 requests 2.x sent, and new-data-model instances the same calls on API v2. On an API that doesn't have that endpoint yet, every instance is Classic. Set `apiVersion: "v1"` for no lookup at all, or `"v2"` when you know the instance is on the new data model.
+**3.x works on Classic instances.** With the default `apiVersion: "auto"`, the client asks the Management API once per instance which data model it is on (`GET /api/v1/instance/{guid}/data-model`), remembers the answer, and then sends Classic instances exactly the v1 requests 2.x sent, and new-data-model instances the same calls on API v3. On an API that doesn't have that endpoint yet, every instance is Classic. The new data model is on API v3: v2 no longer exists (pinning it throws `UnsupportedApiVersionError`), and this version needs a Management API that has v3. Set `apiVersion: "v1"` for no lookup at all, or `"v3"` when you know the instance is on the new data model.
 
 **2.x** gets fixes for Classic-only users on the `release/2.x` branch, published under the npm dist-tag `release-2.x` once 3.x is `latest`. It can't write to an instance on the new data model: the API refuses every v1 write there (409).
 
@@ -229,7 +229,7 @@ console.log('Content retrieved:', contentItem.fields.title);
 
 ## Personalization
 
-`client.personalizationMethods` covers audiences, experiences (personalizations, A/B tests and visibility rules), campaigns and results. It is for instances on the new data model with personalization turned on: the routes exist on API v2 only, so the methods always send v2, and on a Classic instance they throw `NewDataModelRequiredError` before sending anything. Reads need membership of the instance, writes need the Manage permission.
+`client.personalizationMethods` covers audiences, experiences (personalizations, A/B tests and visibility rules), campaigns and results. It is for instances on the new data model with personalization turned on: the routes exist on API v3 only, so the methods always send v3, and on a Classic instance they throw `NewDataModelRequiredError` before sending anything. Reads need membership of the instance, writes need the Manage permission.
 
 - Experiences: `listExperiences` (filters, search, sort, `skip`/`take`, `typeCounts`), `iterateExperiences`, `getAllExperiences`, `getExperience`, `getExperienceConflicts`, `saveExperience`, `updateExperience` (changes some fields and keeps the rest), `startExperience` (also resumes a paused one), `pauseExperience`, `endExperience`, `promoteExperience`, `deleteExperience`
 - Results: `getExperienceResults`, `getExperienceConversionKeys`, `getExperiencesSummary`, `getPageEngagement`, `getItemEngagement`
@@ -298,7 +298,7 @@ Every personalization route is documented on the methods themselves (TSDoc).
 
 ## Content usage analytics
 
-`client.analyticsMethods` reads how often the instance's content is requested through the CDN, from the CDN's request logs added up by day (UTC). It is for instances on the new data model: the routes exist on API v2 only, so the methods always send v2, and on a Classic instance they throw `NewDataModelRequiredError` before sending anything. Every method is a read, open to any member of the instance. There is no personalization switch on these routes.
+`client.analyticsMethods` reads how often the instance's content is requested through the CDN, from the CDN's request logs added up by day (UTC). It is for instances on the new data model: the routes exist on API v3 only, so the methods always send v3, and on a Classic instance they throw `NewDataModelRequiredError` before sending anything. Every method is a read, open to any member of the instance. There is no personalization switch on these routes.
 
 - `getUsageTop(guid, { from, to, locale, type, take })`: the most requested items, pages and lists, most requested first. `type` is `item`, `page` or `list` (left out, all three); `take` is 1 to 100 (the API sends 20 when it is left out).
 - `getUsageItem(guid, contentID, { from, to, locale })` and `getUsagePage(guid, pageID, { from, to, locale })`: one item's or page's totals and a row for every day.

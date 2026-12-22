@@ -13,10 +13,10 @@ export const MAX_USAGE_TOP_ROWS = 100;
  * Content usage (PROD-3288): how often the instance's content is requested through the CDN, from the CDN's
  * request logs added up by day (UTC).
  *
- * For instances on the new data model. The routes (`analytics/usage/...`) exist on API v2 only, so these methods
- * always send v2 (whatever `Options.apiVersion` says), and on a Classic instance they throw
+ * For instances on the new data model. The routes (`analytics/usage/...`) exist on API v3 only, so these methods
+ * always send v3 (whatever `Options.apiVersion` says), and on a Classic instance they throw
  * `NewDataModelRequiredError` before sending anything (the data model is looked up once per instance, as for
- * `apiVersion: "auto"`; with `apiVersion: "v2"` there is no lookup). If the API is called anyway for a Classic
+ * `apiVersion: "auto"`; with `apiVersion: "v3"` there is no lookup). If the API is called anyway for a Classic
  * instance it answers 409. There is no personalization switch on these routes. Every route is a read, open to any
  * member of the instance.
  *
@@ -43,10 +43,10 @@ export class AnalyticsMethods {
 
     /**
      * Throws `NewDataModelRequiredError` when the instance is on the Classic data model. Skipped with
-     * `apiVersion: "v2"`. When the lookup itself fails the call goes on and the API answers (409 on Classic).
+     * `apiVersion: "v3"`. When the lookup itself fails the call goes on and the API answers (409 on Classic).
      */
     private async requireNewDataModel(guid: string): Promise<void> {
-        if (this._options.apiVersion === "v2") return;
+        if (this._options.apiVersion === "v3") return;
         const model = await this._clientInstance.knownDataModel(guid);
         if (model && model.dataModelVersion !== 2) {
             throw new NewDataModelRequiredError(
@@ -57,7 +57,7 @@ export class AnalyticsMethods {
     private async get<T>(guid: string, apiPath: string, what: string): Promise<T> {
         await this.requireNewDataModel(guid);
         try {
-            const resp = await this._clientInstance.executeV2Get(apiPath, guid, this._options.token);
+            const resp = await this._clientInstance.executeV3Get(apiPath, guid, this._options.token);
             return resp.data as T;
         } catch (err) {
             throw new Exception(what, err as Error);

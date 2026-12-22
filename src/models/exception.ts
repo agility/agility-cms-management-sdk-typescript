@@ -73,10 +73,16 @@ export class RateLimitError extends Exception { static errorName = "RateLimitErr
 /** 500 and above: the API failed. Safe to retry a read; check before retrying a write. */
 export class InternalServerError extends Exception { static errorName = "InternalServerError" }
 /**
- * The method is for instances on the new data model (API v2 only) and the instance is on the Classic data model.
+ * The method is for instances on the new data model (API v3 only) and the instance is on the Classic data model.
  * Thrown before any request is sent for the call itself. `statusCode` is not set.
  */
 export class NewDataModelRequiredError extends Exception { static errorName = "NewDataModelRequiredError" }
+/**
+ * The Management API version asked for isn't one that exists for this use: `apiVersion` is pinned to a retired
+ * version, or the Management API answers with one (it is older than this SDK). Thrown by the SDK itself before the
+ * call is sent, so `statusCode` is not set.
+ */
+export class UnsupportedApiVersionError extends Exception { static errorName = "UnsupportedApiVersionError" }
 /** No answer from the API: the connection failed, was reset, or timed out. */
 export class ConnectionError extends Exception { static errorName = "ConnectionError" }
 

@@ -27,7 +27,7 @@ before(async () => {
 
 after(() => new Promise((resolve) => server.close(resolve)));
 
-const NEW_MODEL = { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } };
+const NEW_MODEL = { status: 200, body: { dataModelVersion: 2, apiVersion: "v3" } };
 const modelThen = (reply) => (r) => (r.url.endsWith("/data-model") ? NEW_MODEL : reply(r));
 
 beforeEach(() => {
@@ -36,11 +36,11 @@ beforeEach(() => {
 });
 
 const G = "00000000-u";
-const V2 = `/api/v2/instance/${G}/analytics/usage`;
+const V3 = `/api/v3/instance/${G}/analytics/usage`;
 const client = (extra = {}) => new ApiClient({ token: "test", baseUrl, ...extra }).analyticsMethods;
 const calls = () => requests.filter((r) => !r.url.endsWith("/data-model"));
 
-test("every method calls its route on v2 with the token, whatever apiVersion says", async () => {
+test("every method calls its route on v3 with the token, whatever apiVersion says", async () => {
     const table = [
         ["getUsageTop", [G], "/top"],
         ["getUsageTop", [G, { from: "2026-12-01", to: "2026-12-07", locale: "en-us", type: "page", take: 5 }], "/top?from=2026-12-01&to=2026-12-07&locale=en-us&type=page&take=5"],
@@ -51,14 +51,14 @@ test("every method calls its route on v2 with the token, whatever apiVersion say
         ["getUsageSummary", [G], "/summary"],
         ["getUsageSummary", [G, { from: "2026-12-01" }], "/summary?from=2026-12-01"],
     ];
-    for (const apiVersion of ["auto", "v1", "v2"]) {
+    for (const apiVersion of ["auto", "v1", "v3"]) {
         for (const [method, args, path] of table) {
             requests = [];
             await client({ apiVersion })[method](...args);
             const sent = calls();
             assert.equal(sent.length, 1, `${method} (${apiVersion}) sent one call`);
             assert.equal(sent[0].method, "GET", method);
-            assert.equal(sent[0].url, `${V2}${path}`, method);
+            assert.equal(sent[0].url, `${V3}${path}`, method);
             assert.equal(sent[0].headers.authorization, "Bearer test");
             assert.equal(sent[0].raw, "", "a read has no body");
         }
@@ -67,33 +67,33 @@ test("every method calls its route on v2 with the token, whatever apiVersion say
 
 test("getUsageTop with no query sends no query string, so the API's defaults apply (30 days, all types, 20 rows)", async () => {
     await client().getUsageTop(G);
-    assert.equal(calls()[0].url, `${V2}/top`);
+    assert.equal(calls()[0].url, `${V3}/top`);
 });
 
 test("getUsageTop keeps take within 1 to 100 and leaves it out when not given", async () => {
     assert.equal(MAX_USAGE_TOP_ROWS, 100);
     await client().getUsageTop(G, { take: 9999 });
-    assert.equal(calls()[0].url, `${V2}/top?take=100`);
+    assert.equal(calls()[0].url, `${V3}/top?take=100`);
     requests = [];
     await client().getUsageTop(G, { take: 0 });
-    assert.equal(calls()[0].url, `${V2}/top?take=1`);
+    assert.equal(calls()[0].url, `${V3}/top?take=1`);
     requests = [];
     await client().getUsageTop(G, { take: -5 });
-    assert.equal(calls()[0].url, `${V2}/top?take=1`);
+    assert.equal(calls()[0].url, `${V3}/top?take=1`);
     requests = [];
     await client().getUsageTop(G, { take: 100 });
-    assert.equal(calls()[0].url, `${V2}/top?take=100`);
+    assert.equal(calls()[0].url, `${V3}/top?take=100`);
     requests = [];
     await client().getUsageTop(G, { type: "list" });
-    assert.equal(calls()[0].url, `${V2}/top?type=list`);
+    assert.equal(calls()[0].url, `${V3}/top?type=list`);
 });
 
 test("empty strings are left out, and the summary sends no locale", async () => {
     await client().getUsageItem(G, 5, { from: "", locale: "" });
-    assert.equal(calls()[0].url, `${V2}/item/5`);
+    assert.equal(calls()[0].url, `${V3}/item/5`);
     requests = [];
     await client().getUsageSummary(G, { from: "2026-12-01", to: "2026-12-02", locale: "en-us" });
-    assert.equal(calls()[0].url, `${V2}/summary?from=2026-12-01&to=2026-12-02`);
+    assert.equal(calls()[0].url, `${V3}/summary?from=2026-12-01&to=2026-12-02`);
 });
 
 test("responses come back as the API gave them", async () => {
@@ -134,7 +134,7 @@ test("503 (no analytics in this environment, or it can't be reached) is an Excep
 
 test("a 409 from the API (Classic instance) is a ConflictError", async () => {
     answer = modelThen(() => ({ status: 409, body: { statusCode: 409, exceptionMessage: "This instance uses the classic data model. Use API v1 for it." } }));
-    await assert.rejects(client({ apiVersion: "v2" }).getUsageTop(G), (err) => err instanceof ConflictError && /classic data model/.test(err.message));
+    await assert.rejects(client({ apiVersion: "v3" }).getUsageTop(G), (err) => err instanceof ConflictError && /classic data model/.test(err.message));
 });
 
 test("a Classic instance is refused before any request to the usage routes", async () => {
@@ -159,9 +159,9 @@ test("an API without the data-model endpoint (404) is Classic, so the usage rout
     assert.equal(calls().length, 0);
 });
 
-test("apiVersion v1 does not turn a new data model instance away: the call still goes on v2", async () => {
+test("apiVersion v1 does not turn a new data model instance away: the call still goes on v3", async () => {
     await client({ apiVersion: "v1" }).getUsageSummary(G);
-    assert.equal(calls()[0].url, `${V2}/summary`);
+    assert.equal(calls()[0].url, `${V3}/summary`);
 });
 
 test("when the data model lookup fails the call goes on and the API answers", async () => {

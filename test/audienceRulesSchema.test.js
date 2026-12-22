@@ -16,7 +16,7 @@ before(async () => {
         req.on("data", (c) => (raw += c));
         req.on("end", () => {
             requests.push({ method: req.method, url: req.url, raw });
-            const r = req.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } } : reply;
+            const r = req.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v3" } } : reply;
             res.writeHead(r.status, { "Content-Type": "application/json" });
             res.end(JSON.stringify(r.body));
         });
@@ -39,7 +39,7 @@ test("getAudienceRulesSchema reads audiences/schema and returns the schema as se
     assert.deepEqual(got, schema);
     assert.equal(calls().length, 1);
     assert.equal(calls()[0].method, "GET");
-    assert.match(calls()[0].url, /\/api\/v2\/instance\/00000000-u\/audiences\/schema$/);
+    assert.match(calls()[0].url, /\/api\/v3\/instance\/00000000-u\/audiences\/schema$/);
 });
 
 test("a rejected audience carries the API's path-by-path message", async () => {

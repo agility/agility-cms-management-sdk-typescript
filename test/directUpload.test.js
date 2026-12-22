@@ -74,11 +74,11 @@ test("a small file: one upload-url request, one PUT to storage, one complete; no
     assert.equal(done.path, "/api/v1/instance/g-u/media/upload-url/abc123/complete");
 });
 
-test("a v2 instance uses the same routes on /api/v2/", async () => {
-    const media = await new ApiClient({ token: "t", apiVersion: "v2", baseUrl }).assetMethods.uploadFile("g-u", png(), { fileName: "a.png" });
+test("a v3 instance uses the same routes on /api/v3/", async () => {
+    const media = await new ApiClient({ token: "t", apiVersion: "v3", baseUrl }).assetMethods.uploadFile("g-u", png(), { fileName: "a.png" });
     assert.equal(media.route, "direct");
-    assert.equal(calls("/media/upload-url")[0].path, "/api/v2/instance/g-u/media/upload-url");
-    assert.equal(calls("/complete")[0].path, "/api/v2/instance/g-u/media/upload-url/abc123/complete");
+    assert.equal(calls("/media/upload-url")[0].path, "/api/v3/instance/g-u/media/upload-url");
+    assert.equal(calls("/complete")[0].path, "/api/v3/instance/g-u/media/upload-url/abc123/complete");
 });
 
 test("a file above the threshold goes in blocks on the same URL, then one block list, then complete", async () => {

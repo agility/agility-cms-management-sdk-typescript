@@ -3,18 +3,18 @@
  *
  * - `v1`: the API for instances on the classic data model. On an instance on the new data model v1 still reads, but
  *   the API refuses every write (409).
- * - `v2`: the API for instances on the new data model. The API refuses every v2 call for a classic instance (409).
+ * - `v3`: the API for instances on the new data model. The API refuses every v3 call for a classic instance (409).
  *
  * Both versions have the same routes and the same request and response bodies; only the `/api/vN/` segment differs.
  */
-export type ManagementApiVersion = "v1" | "v2";
+export type ManagementApiVersion = "v1" | "v3";
 
 /**
  * How the client picks the API version for an instance:
  * - `auto` (the default): ask the API once per instance (`GET /api/v1/instance/{guid}/data-model`), remember the
- *   answer for this `Options` object, and use v2 for an instance on the new data model and v1 otherwise. An API
+ *   answer for this `Options` object, and use v3 for an instance on the new data model and v1 otherwise. An API
  *   that doesn't have that endpoint (404) has no instances on the new data model, so that is v1.
- * - `v1` or `v2`: always that version, with no lookup.
+ * - `v1` or `v3`: always that version, with no lookup.
  */
 export type ApiVersionOption = "auto" | ManagementApiVersion;
 

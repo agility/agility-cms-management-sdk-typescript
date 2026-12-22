@@ -1,9 +1,9 @@
-// The API version an instance's calls use (3.0): `auto` by default, `v1` and `v2` pinned.
+// The API version an instance's calls use (3.0): `auto` by default, `v1` and `v3` pinned.
 // Run with `npm test` (builds first, then runs against dist/).
 const { test, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
-const { ApiClient, keepVariants, MAX_IDENTITY_ENTRIES_PER_REQUEST } = require("../dist");
+const { ApiClient, UnsupportedApiVersionError, keepVariants, MAX_IDENTITY_ENTRIES_PER_REQUEST } = require("../dist");
 
 let server;
 let baseUrl;
@@ -13,7 +13,7 @@ let dataModel; // { status, body } or a function returning one
 let answer; // (req) => { status, body }
 
 const GUID = "00000000-d";
-const V2_REFUSAL = { statusCode: 409, exceptionMessage: "v1 is read-only for this instance (test text the SDK must not depend on)" };
+const WRITE_REFUSAL = { statusCode: 409, exceptionMessage: "v1 is read-only for this instance (test text the SDK must not depend on)" };
 
 before(async () => {
     server = http.createServer((req, res) => {
@@ -61,22 +61,22 @@ test("auto on a classic instance: one lookup, then the same v1 requests as 2.x",
     assert.deepEqual(JSON.parse(requests[1].raw), item);
 });
 
-test("auto on a new-data-model instance: reads and writes go to v2", async () => {
-    dataModel = { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } };
+test("auto on a new-data-model instance: reads and writes go to v3", async () => {
+    dataModel = { status: 200, body: { dataModelVersion: 2, apiVersion: "v3" } };
     const c = client();
     await c.contentMethods.saveContentItem(item, GUID, "en-us", true);
     await c.contentMethods.getContentItem(5, GUID, "en-us");
     await c.contentMethods.deleteContent(5, GUID, "en-us", null, true);
     assert.deepEqual(urls(), [
         `GET /api/v1/instance/${GUID}/data-model`,
-        `POST /api/v2/instance/${GUID}/en-us/item`,
-        `GET /api/v2/instance/${GUID}/en-us/item/5`,
-        `DELETE /api/v2/instance/${GUID}/en-us/item/5`,
+        `POST /api/v3/instance/${GUID}/en-us/item`,
+        `GET /api/v3/instance/${GUID}/en-us/item/5`,
+        `DELETE /api/v3/instance/${GUID}/en-us/item/5`,
     ]);
 });
 
 test("every method class of one client shares the answer, and callers at the same time share one lookup", async () => {
-    dataModel = { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } };
+    dataModel = { status: 200, body: { dataModelVersion: 2, apiVersion: "v3" } };
     const c = client();
     await Promise.all([
         c.contentMethods.getContentItem(1, GUID, "en-us"),
@@ -85,7 +85,7 @@ test("every method class of one client shares the answer, and callers at the sam
     ]);
     await c.instanceMethods.getLocales(GUID);
     assert.equal(lookups(), 1);
-    assert.ok(requests.filter((r) => !r.url.endsWith("/data-model")).every((r) => r.url.startsWith("/api/v2/")));
+    assert.ok(requests.filter((r) => !r.url.endsWith("/data-model")).every((r) => r.url.startsWith("/api/v3/")));
 });
 
 test("an API without the data-model endpoint (404) is classic, and isn't asked again", async () => {
@@ -100,17 +100,17 @@ test("an API without the data-model endpoint (404) is classic, and isn't asked a
     ]);
 });
 
-test("a failed lookup falls back to v1; a write the API refuses is sent again on v2 once the lookup answers", async () => {
+test("a failed lookup falls back to v1; a write the API refuses is sent again on v3 once the lookup answers", async () => {
     let lookupsSoFar = 0;
-    dataModel = () => (++lookupsSoFar === 1 ? { status: 500, body: {} } : { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } });
-    answer = (r) => (r.url.startsWith("/api/v1/") ? { status: 409, body: V2_REFUSAL } : { status: 200, body: 77 });
+    dataModel = () => (++lookupsSoFar === 1 ? { status: 500, body: {} } : { status: 200, body: { dataModelVersion: 2, apiVersion: "v3" } });
+    answer = (r) => (r.url.startsWith("/api/v1/") ? { status: 409, body: WRITE_REFUSAL } : { status: 200, body: 77 });
     const result = await client().contentMethods.saveContentItem(item, GUID, "en-us", true);
     assert.deepEqual(result, [77]);
     assert.deepEqual(urls(), [
         `GET /api/v1/instance/${GUID}/data-model`,
         `POST /api/v1/instance/${GUID}/en-us/item`,
         `GET /api/v1/instance/${GUID}/data-model`,
-        `POST /api/v2/instance/${GUID}/en-us/item`,
+        `POST /api/v3/instance/${GUID}/en-us/item`,
     ]);
     assert.equal(requests[3].raw, requests[1].raw);
 });
@@ -129,14 +129,14 @@ test("a 409 the data model doesn't explain is thrown as it is, with no second se
 });
 
 test("pinned v1: exactly the 2.x requests, no lookup and no second send on a 409", async () => {
-    answer = () => ({ status: 409, body: V2_REFUSAL });
+    answer = () => ({ status: 409, body: WRITE_REFUSAL });
     await assert.rejects(client({ apiVersion: "v1" }).contentMethods.saveContentItem(item, GUID, "en-us", true));
     assert.deepEqual(urls(), [`POST /api/v1/instance/${GUID}/en-us/item`]);
 });
 
-test("pinned v2: no lookup", async () => {
-    await client({ apiVersion: "v2" }).pageMethods.getPage(16, GUID, "en-us");
-    assert.deepEqual(urls(), [`GET /api/v2/instance/${GUID}/en-us/page/16`]);
+test("pinned v3: no lookup", async () => {
+    await client({ apiVersion: "v3" }).pageMethods.getPage(16, GUID, "en-us");
+    assert.deepEqual(urls(), [`GET /api/v3/instance/${GUID}/en-us/page/16`]);
 });
 
 test("server calls stay on v1 and never look up a data model", async () => {
@@ -146,16 +146,16 @@ test("server calls stay on v1 and never look up a data model", async () => {
 });
 
 test("instanceMethods.getDataModel asks the API each time", async () => {
-    dataModel = { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } };
+    dataModel = { status: 200, body: { dataModelVersion: 2, apiVersion: "v3" } };
     const c = client();
-    assert.deepEqual(await c.instanceMethods.getDataModel(GUID), { dataModelVersion: 2, apiVersion: "v2" });
+    assert.deepEqual(await c.instanceMethods.getDataModel(GUID), { dataModelVersion: 2, apiVersion: "v3" });
     dataModel = { status: 404, body: {} };
     assert.deepEqual(await c.instanceMethods.getDataModel(GUID), { dataModelVersion: 1, apiVersion: "v1" });
     assert.equal(lookups(), 2);
 });
 
 test("identity lookup and adopt post to the identity routes", async () => {
-    dataModel = { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } };
+    dataModel = { status: 200, body: { dataModelVersion: 2, apiVersion: "v3" } };
     answer = (r) => ({ status: 200, body: r.url.endsWith("lookup") ? { kind: "item", ids: { "a": 5 }, stored: true } : [{ kind: "item", id: 5, guid: "b", result: "adopted" }] });
     const c = client();
     const found = await c.identityMethods.lookup(GUID, "item", ["a", "c"]);
@@ -163,8 +163,8 @@ test("identity lookup and adopt post to the identity routes", async () => {
     const adopted = await c.identityMethods.adopt(GUID, [{ kind: "item", id: 5, guid: "b" }]);
     assert.equal(adopted[0].result, "adopted");
     assert.deepEqual(urls().slice(1), [
-        `POST /api/v2/instance/${GUID}/identity/lookup`,
-        `POST /api/v2/instance/${GUID}/identity/adopt`,
+        `POST /api/v3/instance/${GUID}/identity/lookup`,
+        `POST /api/v3/instance/${GUID}/identity/adopt`,
     ]);
     assert.deepEqual(JSON.parse(requests[1].raw), { kind: "item", guids: ["a", "c"] });
     assert.deepEqual(JSON.parse(requests[2].raw), { items: [{ kind: "item", id: 5, guid: "b" }] });
@@ -177,7 +177,7 @@ test("identity calls refuse more than the API takes, before sending", async () =
 });
 
 test("variants are sent as given, and left out when the caller leaves them out", async () => {
-    dataModel = { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } };
+    dataModel = { status: 200, body: { dataModelVersion: 2, apiVersion: "v3" } };
     const c = client();
     const withVariants = { ...item, variants: [{ id: 1, key: "a" }, { key: "b", copyOf: "control", fields: { title: "B" } }] };
     await c.contentMethods.saveContentItem(withVariants, GUID, "en-us", true);
@@ -191,4 +191,19 @@ test("keepVariants keeps saved variants by id and key, and is undefined when the
     assert.equal(keepVariants({ variants: [] }), undefined);
     assert.equal(keepVariants({}), undefined);
     assert.equal(keepVariants(null), undefined);
+});
+
+test("pinned v2 is refused by the client itself, and nothing is sent", () => {
+    assert.throws(() => client({ apiVersion: "v2" }), (err) => err instanceof UnsupportedApiVersionError && /v3/.test(err.message));
+    assert.deepEqual(urls(), []);
+});
+
+test("an API that still answers v2 is refused with a clear error, with no v1 or v3 call", async () => {
+    dataModel = { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } };
+    const c = client();
+    const clear = (err) => err instanceof UnsupportedApiVersionError && /needs to be updated/.test(err.message);
+    await assert.rejects(c.contentMethods.getContentItem(1, GUID, "en-us"), clear);
+    await assert.rejects(c.personalizationMethods.listCampaigns(GUID), clear);
+    await assert.rejects(c.instanceMethods.getDataModel(GUID), clear);
+    assert.ok(requests.every((r) => r.url === `/api/v1/instance/${GUID}/data-model`));
 });

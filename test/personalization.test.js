@@ -29,15 +29,15 @@ after(() => new Promise((resolve) => server.close(resolve)));
 
 beforeEach(() => {
     requests = [];
-    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } } : { status: 200, body: {} });
+    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v3" } } : { status: 200, body: {} });
 });
 
 const G = "00000000-u";
-const V2 = `/api/v2/instance/${G}`;
+const V3 = `/api/v3/instance/${G}`;
 const client = (extra = {}) => new ApiClient({ token: "test", baseUrl, ...extra }).personalizationMethods;
 const calls = () => requests.filter((r) => !r.url.endsWith("/data-model"));
 
-test("every method calls its route on v2 with the token, whatever apiVersion says", async () => {
+test("every method calls its route on v3 with the token, whatever apiVersion says", async () => {
     // [method, args, expected HTTP method, expected path after the instance]
     const table = [
         ["listExperiences", [G], "GET", "/experiences/paged?skip=0&take=50&include=target"],
@@ -70,14 +70,14 @@ test("every method calls its route on v2 with the token, whatever apiVersion say
         ["saveCampaign", [G, { name: "c" }], "POST", "/campaigns"],
         ["deleteCampaign", [G, 2], "DELETE", "/campaigns/2"],
     ];
-    for (const apiVersion of ["auto", "v1", "v2"]) {
+    for (const apiVersion of ["auto", "v1", "v3"]) {
         for (const [method, args, verb, path] of table) {
             requests = [];
             await client({ apiVersion })[method](...args);
             const sent = calls();
             assert.equal(sent.length, 1, `${method} (${apiVersion}) sent one call`);
             assert.equal(sent[0].method, verb, method);
-            assert.equal(sent[0].url, `${V2}${path}`, method);
+            assert.equal(sent[0].url, `${V3}${path}`, method);
             assert.equal(sent[0].headers.authorization, "Bearer test");
         }
     }
@@ -104,7 +104,7 @@ test("promoteExperience needs a winner and sends nothing without one", async () 
 });
 
 test("responses come back as the API gave them", async () => {
-    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } }
+    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v3" } }
         : { status: 200, body: { experienceID: 7, status: "active", variants: [], rules: [] } });
     const e = await client().startExperience(G, 7);
     assert.equal(e.experienceID, 7);
@@ -113,13 +113,13 @@ test("responses come back as the API gave them", async () => {
 
 test("listExperiences sends the filters, the paging and the default include", async () => {
     answer = () => ({ status: 200, body: { items: [], totalCount: 0, skip: 10, take: 5, typeCounts: { experiment: 2 } } });
-    const page = await client({ apiVersion: "v2" }).listExperiences(G, {
+    const page = await client({ apiVersion: "v3" }).listExperiences(G, {
         status: "active", type: "experiment", baselineContentID: 5, pageID: 3, campaignID: 2, withoutCampaign: true,
         search: "hero", sort: "name", direction: "desc", locale: "en-us",
     }, 10, 5);
     assert.deepEqual(page.typeCounts, { experiment: 2 });
     const url = new URL(calls()[0].url, "http://x");
-    assert.equal(url.pathname, `${V2}/experiences/paged`);
+    assert.equal(url.pathname, `${V3}/experiences/paged`);
     assert.deepEqual(Object.fromEntries(url.searchParams), {
         status: "active", type: "experiment", baselineContentID: "5", pageID: "3", campaignID: "2", withoutCampaign: "true",
         search: "hero", sort: "name", direction: "desc", skip: "10", take: "5", include: "target", locale: "en-us",
@@ -127,10 +127,10 @@ test("listExperiences sends the filters, the paging and the default include", as
 });
 
 test("listExperiences keeps take within 1 to 500 and skip at 0 or more", async () => {
-    await client({ apiVersion: "v2" }).listExperiences(G, {}, -4, 9999);
+    await client({ apiVersion: "v3" }).listExperiences(G, {}, -4, 9999);
     assert.match(calls()[0].url, /skip=0&take=500/);
     requests = [];
-    await client({ apiVersion: "v2" }).listExperiences(G, {}, 0, 0);
+    await client({ apiVersion: "v3" }).listExperiences(G, {}, 0, 0);
     assert.match(calls()[0].url, /take=1&/);
 });
 
@@ -143,7 +143,7 @@ test("iterateExperiences walks every page and stops after the last", async () =>
         return { status: 200, body: { items: all.slice(skip, skip + take), totalCount: all.length, skip, take } };
     };
     const seen = [];
-    for await (const e of client({ apiVersion: "v2" }).iterateExperiences(G, { status: "active" }, { pageSize: 2 })) seen.push(e.experienceID);
+    for await (const e of client({ apiVersion: "v3" }).iterateExperiences(G, { status: "active" }, { pageSize: 2 })) seen.push(e.experienceID);
     assert.deepEqual(seen, [1, 2, 3, 4, 5]);
     assert.equal(calls().length, 3);
     assert.ok(calls().every((r) => r.url.includes("status=active")));
@@ -152,14 +152,14 @@ test("iterateExperiences walks every page and stops after the last", async () =>
 test("iterateExperiences with nothing makes one request and yields nothing", async () => {
     answer = () => ({ status: 200, body: { items: [], totalCount: 0, skip: 0, take: 100 } });
     const seen = [];
-    for await (const e of client({ apiVersion: "v2" }).iterateExperiences(G)) seen.push(e);
+    for await (const e of client({ apiVersion: "v3" }).iterateExperiences(G)) seen.push(e);
     assert.equal(seen.length, 0);
     assert.equal(calls().length, 1);
 });
 
 test("a 409 on start is a ConflictError carrying the API's message that names the blocker", async () => {
     const message = "Experience 'Spring hero test' (experiment, active) already runs on this component, so this one can't start.";
-    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } }
+    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v3" } }
         : { status: 409, body: { statusCode: 409, exceptionMessage: message } });
     await assert.rejects(client().startExperience(G, 8, "en-us"), (err) => {
         assert.ok(err instanceof ConflictError);
@@ -174,15 +174,15 @@ test("a 409 on start is a ConflictError carrying the API's message that names th
 });
 
 test("a 409 on resuming (start of a paused experience) is the same ConflictError", async () => {
-    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } }
+    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v3" } }
         : { status: 409, body: { message: "A paused experience on this page holds it." } });
     await assert.rejects(client().startExperience(G, 8), (err) => err instanceof ConflictError && /holds it/.test(err.message));
 });
 
 test("other refusals are the SDK's classes: 400 and 403 (personalization off)", async () => {
-    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } } : { status: 400, body: { message: "bad rules at $.rules[0]" } });
+    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v3" } } : { status: 400, body: { message: "bad rules at $.rules[0]" } });
     await assert.rejects(client().saveAudience(G, { name: "x" }), (err) => err instanceof BadRequestError && /\$\.rules\[0\]/.test(err.message));
-    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } } : { status: 403, body: { message: "Personalization isn't turned on for this instance." } });
+    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v3" } } : { status: 403, body: { message: "Personalization isn't turned on for this instance." } });
     await assert.rejects(client().listAudiences(G), (err) => err instanceof PermissionDeniedError && /isn't turned on/.test(err.message));
 });
 
@@ -207,9 +207,9 @@ test("an API without the data-model endpoint (404) is Classic, so personalizatio
     assert.equal(calls().length, 0);
 });
 
-test("apiVersion v1 does not turn a new data model instance away: the call still goes on v2", async () => {
+test("apiVersion v1 does not turn a new data model instance away: the call still goes on v3", async () => {
     await client({ apiVersion: "v1" }).listCampaigns(G);
-    assert.equal(calls()[0].url, `${V2}/campaigns`);
+    assert.equal(calls()[0].url, `${V3}/campaigns`);
 });
 
 test("when the data model lookup fails the call goes on and the API answers", async () => {
@@ -232,7 +232,7 @@ const STORED = {
     rules: [{ experienceRuleID: 9, audienceID: 5, action: null, sortOrder: 0 }],
 };
 const updateAnswer = (r) => {
-    if (r.url.endsWith("/data-model")) return { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } };
+    if (r.url.endsWith("/data-model")) return { status: 200, body: { dataModelVersion: 2, apiVersion: "v3" } };
     if (r.method === "GET") return { status: 200, body: STORED };
     return { status: 200, body: { ...STORED, ...JSON.parse(r.raw) } };
 };
@@ -243,9 +243,9 @@ test("updateExperience reads, then posts the merged body: unchanged fields survi
     const sent = calls();
     assert.equal(sent.length, 2);
     assert.equal(sent[0].method, "GET");
-    assert.equal(sent[0].url, `${V2}/experiences/38?include=placements`);
+    assert.equal(sent[0].url, `${V3}/experiences/38?include=placements`);
     assert.equal(sent[1].method, "POST");
-    assert.equal(sent[1].url, `${V2}/experiences`);
+    assert.equal(sent[1].url, `${V3}/experiences`);
     assert.deepEqual(JSON.parse(sent[1].raw), {
         experienceID: 38, name: "Renamed", referenceKey: "hero-test", description: "keep me", type: "experiment",
         priority: 3, startDate: "2026-12-10T00:00:00Z", endDate: "2026-12-20T00:00:00Z", trafficPercent: 80, controlWeight: 34,
@@ -282,7 +282,7 @@ test("updateExperience keeps a page experience a page experience", async () => {
 });
 
 test("updateExperience: a 404 on the read is a NotFoundError and nothing is saved", async () => {
-    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } } : { status: 404, body: { message: "Experience 38 not found." } });
+    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v3" } } : { status: 404, body: { message: "Experience 38 not found." } });
     await assert.rejects(client().updateExperience(G, 38, { name: "x" }), NotFoundError);
     assert.equal(calls().length, 1);
 });
@@ -302,11 +302,11 @@ test("updateExperience: a Classic instance is refused before any request", async
 
 test("getRunningTests returns the tests as the API sent them, and results carry the change markers", async () => {
     const tests = [{ experienceID: 7, name: "Hero test", status: "active", reason: "item", contentID: 129, pageID: null }];
-    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } } : { status: 200, body: tests });
+    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v3" } } : { status: 200, body: tests });
     assert.deepEqual(await client().getRunningTests(G, { contentID: 129 }), tests);
 
     const results = { experienceID: 7, experienceType: "experiment", status: "no-data", arms: [], changes: [{ at: "2026-12-09T10:00:00Z", contentID: 129, pageID: null, versionID: 6, languageCode: "en-us", authorID: 3 }] };
-    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } } : { status: 200, body: results });
+    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v3" } } : { status: 200, body: results });
     const got = await client().getExperienceResults(G, 7);
     assert.equal(got.changes.length, 1);
     assert.equal(got.changes[0].versionID, 6);
@@ -314,7 +314,7 @@ test("getRunningTests returns the tests as the API sent them, and results carry 
 
 test("a save that changes a running A/B test's setup is a ConflictError carrying the API's sentence", async () => {
     const sentence = "End this test and start a new one to change its variants, weights, traffic or goal.";
-    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } } : { status: 409, body: { message: sentence } });
+    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v3" } } : { status: 409, body: { message: sentence } });
     await assert.rejects(() => client().saveExperience(G, { experienceID: 7, name: "x", type: "experiment" }), (e) => {
         assert.ok(e instanceof ConflictError);
         assert.equal(e.statusCode, 409);

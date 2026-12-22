@@ -16,7 +16,7 @@ export class InstanceMethods {
 
     /**
      * The instance's data model and the Management API version its calls use: `{ dataModelVersion: 1, apiVersion:
-     * "v1" }` for the classic data model, `{ dataModelVersion: 2, apiVersion: "v2" }` for the new one. Always asks
+     * "v1" }` for the classic data model, `{ dataModelVersion: 2, apiVersion: "v3" }` for the new one. Always asks
      * the API (the client's own `auto` choice is remembered separately). An API without the endpoint is classic.
      */
     async getDataModel(guid: string): Promise<InstanceDataModel> {

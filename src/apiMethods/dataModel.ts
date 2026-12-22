@@ -1,3 +1,4 @@
+import { UnsupportedApiVersionError } from "../models/exception";
 import { ManagementApiVersion, Options } from "../models/options";
 
 /** What the Management API says about an instance's data model (`GET /api/v1/instance/{guid}/data-model`). */
@@ -36,6 +37,7 @@ export class DataModelCache {
      * The instance's data model: the remembered answer, or `lookup()`'s. `refresh` asks again even when an answer
      * is remembered (used when the API refused a call, to see whether the instance's data model changed).
      * Resolves to `undefined` when the lookup failed (now, or within the last `DATA_MODEL_FAILURE_TTL_MS`).
+     * Throws `UnsupportedApiVersionError` when the API answered with a version this SDK can't call.
      */
     async get(guid: string, lookup: () => Promise<InstanceDataModel>, refresh = false): Promise<InstanceDataModel | undefined> {
         const k = key(guid);
@@ -58,7 +60,8 @@ export class DataModelCache {
             const model = await running;
             this.remember(guid, model);
             return model;
-        } catch {
+        } catch (err) {
+            if (err instanceof UnsupportedApiVersionError) throw err;
             this.failures.set(k, Date.now());
             return undefined;
         }
@@ -79,8 +82,17 @@ export function dataModelCacheFor(options: Options): DataModelCache {
     return cache;
 }
 
-/** The API's answer as an `InstanceDataModel`; anything that isn't a clear "v2" is the classic data model. */
+/**
+ * The API's answer as an `InstanceDataModel`; anything that isn't clearly the new data model is the classic one.
+ * A Management API that still answers "v2" for the new data model has no v3 routes, so that throws: calling v3 on
+ * it would only get a 400.
+ */
 export function toInstanceDataModel(data: any): InstanceDataModel {
-    const v2 = data?.apiVersion === "v2" || Number(data?.dataModelVersion) === 2;
-    return v2 ? { dataModelVersion: 2, apiVersion: "v2" } : CLASSIC_DATA_MODEL;
+    if (data?.apiVersion === "v2") {
+        throw new UnsupportedApiVersionError(
+            `This Management API serves the new data model on API v2, and this SDK calls it on v3. ` +
+            `The Management API needs to be updated to one that has v3.`);
+    }
+    const newModel = data?.apiVersion === "v3" || Number(data?.dataModelVersion) === 2;
+    return newModel ? { dataModelVersion: 2, apiVersion: "v3" } : CLASSIC_DATA_MODEL;
 }

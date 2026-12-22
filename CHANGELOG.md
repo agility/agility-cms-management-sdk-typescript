@@ -6,6 +6,18 @@ All notable changes to `@agility/management-sdk`. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+## [3.0.0-beta.4] - 2026-12-22
+
+A beta for trying these out. Needs a Management API that has v3. Entries below this one call these routes v2.
+
+### Breaking changes
+
+- **The routes for instances on the new data model are on API v3 (PROD-3519), and v2 no longer exists.** `apiVersion: "auto"` sends new-data-model instances to `/api/v3/`, as do the personalization, analytics and keyed variant methods. `ManagementApiVersion` is now `"v1" | "v3"`, and `getDataModel` answers `apiVersion: "v3"`. Classic instances are unchanged (v1). *Migration:* nothing with the default `"auto"`; change a pinned `apiVersion: "v2"` to `"v3"`.
+
+### Added
+
+- `UnsupportedApiVersionError`. It is thrown when `apiVersion` is pinned to `"v2"` (by `new ApiClient`), and when the Management API still answers "v2" for an instance's data model, which means the API has no v3 yet. Nothing is sent for the call in either case.
+
 ## [3.0.0-beta.3] - 2026-12-08
 
 A beta for trying these out. Needs a Management API with experience revisions (not on the production API yet): against one without them `revision` is `null`, `expectedRevision` and `clientRequestID` are refused with a 400 (`BadRequestError`), and `updateExperience` sends no `expectedRevision`, so it behaves as it did.

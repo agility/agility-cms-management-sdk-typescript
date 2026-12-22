@@ -44,7 +44,7 @@ const stored = (revision, extra = {}) => ({
 function fakeApi(opts = {}) {
     const state = { revision: "0000000000000100", row: stored("0000000000000100"), saves: 0, beforeSave: null };
     answer = (r) => {
-        if (r.url.endsWith("/data-model")) return { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } };
+        if (r.url.endsWith("/data-model")) return { status: 200, body: { dataModelVersion: 2, apiVersion: "v3" } };
         if (r.method === "GET") return { status: 200, body: { ...state.row, revision: state.revision } };
         const body = JSON.parse(r.raw);
         if (state.beforeSave) { const f = state.beforeSave; state.beforeSave = null; f(state); }
@@ -140,7 +140,7 @@ test("expectedRevision in changes wins over the one read, and a retry drops it",
 });
 
 test("against an API that sends no revision the save carries no expectedRevision", async () => {
-    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } }
+    answer = (r) => (r.url.endsWith("/data-model") ? { status: 200, body: { dataModelVersion: 2, apiVersion: "v3" } }
         : r.method === "GET" ? { status: 200, body: stored(undefined) } : { status: 200, body: stored(undefined, JSON.parse(r.raw)) });
     await client().updateExperience(G, 38, { name: "x" });
     assert.equal("expectedRevision" in posts()[0], false);
@@ -149,7 +149,7 @@ test("against an API that sends no revision the save carries no expectedRevision
 test("saveExperience sends clientRequestID on a create, and a retry with the same key returns the first experience", async () => {
     const made = [];
     answer = (r) => {
-        if (r.url.endsWith("/data-model")) return { status: 200, body: { dataModelVersion: 2, apiVersion: "v2" } };
+        if (r.url.endsWith("/data-model")) return { status: 200, body: { dataModelVersion: 2, apiVersion: "v3" } };
         const body = JSON.parse(r.raw);
         let row = made.find((m) => m.key === body.clientRequestID);
         if (!row) { row = { key: body.clientRequestID, experienceID: 100 + made.length, name: body.name }; made.push(row); }
