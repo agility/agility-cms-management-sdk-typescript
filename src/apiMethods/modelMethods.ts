@@ -13,6 +13,9 @@ export class ModelMethods {
         this._clientInstance = new ClientInstance(this._options);
     }
 
+    /**
+     * One content or component model by its ID, with its fields (`guid` and `allowVariants` on the new data model).
+     */
     async getContentModel(id: number, guid: string) {
         try {
             let apiPath = `model/${id}`;
@@ -24,6 +27,9 @@ export class ModelMethods {
         }
     }
 
+    /**
+     * One model by its reference name.
+     */
     async getModelByReferenceName(referenceName: string, guid: string) {
         try {
             let apiPath = `model/${referenceName}`;
@@ -41,6 +47,10 @@ export class ModelMethods {
         }
     }
 
+    /**
+     * Every content model; component models too with `includeModules`. Same as `getContentModels`, kept from 2.x.
+     * @deprecated Use `getContentModels`, the same call with a clearer name.
+     */
     async getContentModules(includeDefaults: boolean, guid: string, includeModules: boolean = false) {
         try {
             let apiPath = `model/list/${includeDefaults}?includeModules=${includeModules}`;
@@ -52,6 +62,10 @@ export class ModelMethods {
         }
     }
 
+    /**
+     * Every component model. Same as `getComponentModels`, kept from 2.x.
+     * @deprecated Use `getComponentModels`, the same call with a clearer name.
+     */
     async getPageModules(includeDefault: boolean, guid: string) {
         try {
             let apiPath = `model/list-page-modules/${includeDefault}`;
@@ -63,6 +77,9 @@ export class ModelMethods {
         }
     }
 
+    /**
+     * Creates (`id` 0) or saves a content or component model and returns it.
+     */
     async saveModel(model: Model, guid: string) {
         try {
             let apiPath = `model`;
@@ -123,6 +140,9 @@ export class ModelMethods {
         }
     }
 
+    /**
+     * Deletes a model. Refused (409) when it is still in use.
+     */
     async deleteModel(id: number, guid: string) {
         try {
             let apiPath = `model/${id}`;
@@ -132,5 +152,15 @@ export class ModelMethods {
         } catch (err) {
             throw new Exception(`Unable to delete the model`, err);
         }
+    }
+
+    /** Every content model; component models too with `includeComponents`. Default models only with `includeDefaults`. */
+    async getContentModels(guid: string, options: { includeDefaults?: boolean; includeComponents?: boolean } = {}) {
+        return this.getContentModules(options.includeDefaults ?? false, guid, options.includeComponents ?? false);
+    }
+
+    /** Every component model. Default models only with `includeDefaults`. */
+    async getComponentModels(guid: string, options: { includeDefaults?: boolean } = {}) {
+        return this.getPageModules(options.includeDefaults ?? false, guid);
     }
 }

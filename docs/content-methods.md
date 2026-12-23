@@ -118,6 +118,7 @@ Performs a batch workflow operation on multiple content items. Supports Publish,
 | locale | string | Yes | The locale code |
 | operation | WorkflowOperationType | Yes | The workflow operation (Publish, Unpublish, Approve, Decline, RequestApproval) |
 | returnBatchId | boolean | No | If true, returns batch ID immediately without waiting |
+| comments | string | No | Optional comments, stored on the batch. Sent on API v3 only: API v1 (Classic instances) takes none on this call |
 
 ### Returns
 
@@ -262,7 +263,7 @@ Deletes a content item through the batch workflow system.
 | contentID | number | Yes | The ID of the content item to delete |
 | guid | string | Yes | The website GUID |
 | locale | string | Yes | The locale code |
-| comments | string | No | Optional comments for the deletion |
+| comments | string | No | Optional comments for the deletion, stored on the batch. Sent in the request body on API v3, in the query string on API v1 |
 | returnBatchId | boolean | No | If true, returns batch ID immediately without waiting |
 
 ### Returns

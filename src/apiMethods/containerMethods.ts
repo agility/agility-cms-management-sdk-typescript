@@ -15,6 +15,9 @@ export class ContainerMethods {
         this._clientInstance = new ClientInstance(this._options);
     }
 
+    /**
+     * One content container (a list or single item) by its `contentViewID`.
+     */
     async getContainerByID(id: number, guid: string) {
         try {
             let apiPath = `container/${id}`;
@@ -26,6 +29,9 @@ export class ContainerMethods {
         }
     }
 
+    /**
+     * The containers that use one content model.
+     */
     async getContainersByModel(modelId: number, guid: string) {
         try {
             let apiPath = `container/model/${modelId}`;
@@ -58,6 +64,9 @@ export class ContainerMethods {
         }
     }
 
+    /**
+     * One container with its security settings.
+     */
     async getContainerSecurity(id: number, guid: string) {
         try {
             let apiPath = `container/${id}/security`;
@@ -69,6 +78,9 @@ export class ContainerMethods {
         }
     }
 
+    /**
+     * Every content container in the instance. For large instances use `getContainerListPaged`.
+     */
     async getContainerList(guid: string) {
         try {
             let apiPath = `container/list`;
@@ -80,6 +92,10 @@ export class ContainerMethods {
         }
     }
 
+    /**
+     * One page of content containers, optionally only one kind (`contentType`) or those changed since
+     * `updatedSince`.
+     */
     async getContainerListPaged(
         guid: string,
         pageSize: number = 20,
@@ -109,6 +125,9 @@ export class ContainerMethods {
         }
     }
 
+    /**
+     * Who is notified about changes in a container.
+     */
     async getNotificationList(id: number, guid: string) {
         try {
             let apiPath = `container/${id}/notifications`;
@@ -120,6 +139,10 @@ export class ContainerMethods {
         }
     }
 
+    /**
+     * Creates a container (`contentViewID` -1) or saves one, and returns it. `forceReferenceName` keeps the
+     * reference name exactly as given.
+     */
     async saveContainer(container: Container, guid: string, forceReferenceName: boolean = false) {
         try {
             let apiPath = `container${forceReferenceName ? '?forceReferenceName=true' : ''}`;
@@ -131,6 +154,9 @@ export class ContainerMethods {
         }
     }
 
+    /**
+     * Deletes a container. Refused (409) when it is still in use.
+     */
     async deleteContainer(id: number, guid: string) {
         try {
             let apiPath = `container/${id}`;

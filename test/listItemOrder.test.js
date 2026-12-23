@@ -29,7 +29,7 @@ after(() => new Promise((resolve) => server.close(resolve)));
 async function setOrder(referenceName, contentIDs, status = 200, body = { contentIDs, itemsUpdated: contentIDs.length }, skipUnknownIds) {
     requests.length = 0;
     reply = { status, body };
-    return new ApiClient({ token: "test", baseUrl }).contentMethods.setContentListItemOrder(referenceName, "00000000-u", "en-us", contentIDs, skipUnknownIds);
+    return new ApiClient({ token: "test", apiVersion: "v1", baseUrl }).contentMethods.setContentListItemOrder(referenceName, "00000000-u", "en-us", contentIDs, skipUnknownIds);
 }
 
 test("posts the content IDs, in order, to the list's item-order endpoint for the locale", async () => {

@@ -15,6 +15,11 @@ export class WebhookMethods{
         this._clientInstance = new ClientInstance(this._options);
     }
 
+    /**
+     * One page of the instance's webhooks; pass the returned `token` to get the next. Same as `listWebhooks`, kept
+     * from 2.x.
+     * @deprecated Use `listWebhooks`, the same call with a clearer name.
+     */
     async webhookList(guid: string, take: number = 20, token: string = null){
         try{
             const queryParams = buildQueryString({
@@ -31,28 +36,37 @@ export class WebhookMethods{
         }
     }
 
+    /**
+     * Creates or saves a webhook and returns it.
+     */
     async saveWebhook(guid: string, webhook: Webhook){
         try{
             let apiPath = `webhook`;
             const resp = await this._clientInstance.executePost(apiPath, guid, this._options.token, webhook);
 
-            return resp.data;
+            return resp.data as Webhook;
         } catch(err){
             throw new Exception('Unable to save webhook.', err);
         }
     }
 
+    /**
+     * One webhook by its ID.
+     */
     async getWebhook(guid: string, webhookID: string){
         try{
             let apiPath = `webhook/${webhookID}`;
             const resp = await this._clientInstance.executeGet(apiPath, guid, this._options.token);
 
-            return resp.data;
+            return resp.data as Webhook;
         } catch(err){
             throw new Exception(`Unable to retrieve webhook for webhookID: ${webhookID},`, err);
         }
     }
 
+    /**
+     * Deletes a webhook.
+     */
     async deleteWebhook(guid: string, webhookID: string){
         try{
             let apiPath = `webhook/${webhookID}`;
@@ -62,6 +76,9 @@ export class WebhookMethods{
         }
     }
 
+    /**
+     * A webhook's recent deliveries, one page at a time.
+     */
     async getWebhookHistory(guid: string, webhookID: string, options?: { fromDate?: string, toDate?: string, take?: number, token?: string }){
         try{
             const queryParams = buildQueryString({
@@ -80,6 +97,9 @@ export class WebhookMethods{
         }
     }
 
+    /**
+     * Gives a webhook a new signing secret and returns it.
+     */
     async rotateWebhookSecret(guid: string, webhookID: string){
         try{
             let apiPath = `webhook/${webhookID}/rotate-secret`;
@@ -89,5 +109,10 @@ export class WebhookMethods{
         } catch(err){
             throw new Exception(`Unable to rotate the signing secret for webhookID: ${webhookID}.`, err);
         }
+    }
+
+    /** One page of the instance's webhooks; pass the returned `token` to get the next. */
+    async listWebhooks(guid: string, take: number = 20, token: string = null) {
+        return this.webhookList(guid, take, token);
     }
 }
