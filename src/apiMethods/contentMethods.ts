@@ -46,8 +46,8 @@ export class ContentMethods {
      */
     async publishContent(contentID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/item/${contentID}/publish${commentsQuery(comments)}`;
-            const resp = await this._clientInstance.executeGet(apiPath, guid, this._options.token);
+            let apiPath = `${locale}/item/${contentID}/publish`;
+            const resp = await this._clientInstance.executeWorkflow(apiPath, guid, this._options.token, comments);
 
             let batchID = resp.data as number;
             
@@ -75,8 +75,8 @@ export class ContentMethods {
      */
     async unPublishContent(contentID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/item/${contentID}/unpublish${commentsQuery(comments)}`;
-            const resp = await this._clientInstance.executeGet(apiPath, guid, this._options.token);
+            let apiPath = `${locale}/item/${contentID}/unpublish`;
+            const resp = await this._clientInstance.executeWorkflow(apiPath, guid, this._options.token, comments);
 
             let batchID = resp.data as number;
             
@@ -105,18 +105,16 @@ export class ContentMethods {
      * @param locale The locale of the content items
      * @param operation The workflow operation type (Publish, Unpublish, Approve, Decline, RequestApproval)
      * @param returnBatchId Whether to return the batch ID immediately
+     * @param comments Stored on the batch, for an instance on the new data model (API v3). API v1 takes no comments on
+     *   a batch workflow call, so on a Classic instance they are not sent.
      * @returns The IDs of the processed content items
      */
-    async batchWorkflowContent(contentIDs: number[], guid: string, locale: string, operation: WorkflowOperationType, returnBatchId: boolean = false): Promise<number[]> {
+    async batchWorkflowContent(contentIDs: number[], guid: string, locale: string, operation: WorkflowOperationType, returnBatchId: boolean = false, comments: string = null): Promise<number[]> {
         try {
-            // Convert contentIDs array to comma-separated string for query parameter
-            const contentIDsParam = contentIDs.join(',');
             // Convert enum to string name for API
             const operationName = WorkflowOperationType[operation];
-            let apiPath = `${locale}/item/batch-workflow?contentIDs=${contentIDsParam}&operation=${operationName}`;
-
-            // Send empty body since IDs are in query string
-            const resp = await this._clientInstance.executePost(apiPath, guid, this._options.token, null);
+            let apiPath = `${locale}/item/batch-workflow`;
+            const resp = await this._clientInstance.executeBatchWorkflow(apiPath, guid, this._options.token, "contentIDs", contentIDs, operationName, comments);
 
             let batchID = resp.data as number;
             
@@ -145,8 +143,8 @@ export class ContentMethods {
      */
     async contentRequestApproval(contentID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/item/${contentID}/request-approval${commentsQuery(comments)}`;
-            const resp = await this._clientInstance.executeGet(apiPath, guid, this._options.token);
+            let apiPath = `${locale}/item/${contentID}/request-approval`;
+            const resp = await this._clientInstance.executeWorkflow(apiPath, guid, this._options.token, comments);
 
             let batchID = resp.data as number;
             
@@ -173,8 +171,8 @@ export class ContentMethods {
      */
     async approveContent(contentID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/item/${contentID}/approve${commentsQuery(comments)}`;
-            const resp = await this._clientInstance.executeGet(apiPath, guid, this._options.token);
+            let apiPath = `${locale}/item/${contentID}/approve`;
+            const resp = await this._clientInstance.executeWorkflow(apiPath, guid, this._options.token, comments);
 
             let batchID = resp.data as number;
             
@@ -201,8 +199,8 @@ export class ContentMethods {
      */
     async declineContent(contentID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/item/${contentID}/decline${commentsQuery(comments)}`;
-            const resp = await this._clientInstance.executeGet(apiPath, guid, this._options.token);
+            let apiPath = `${locale}/item/${contentID}/decline`;
+            const resp = await this._clientInstance.executeWorkflow(apiPath, guid, this._options.token, comments);
 
             let batchID = resp.data as number;
             

@@ -148,8 +148,8 @@ export class PageMethods {
      */
     async publishPage(pageID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/page/${pageID}/publish${commentsQuery(comments)}`;
-            const resp = await this._clientInstance.executeGet(apiPath, guid, this._options.token);
+            let apiPath = `${locale}/page/${pageID}/publish`;
+            const resp = await this._clientInstance.executeWorkflow(apiPath, guid, this._options.token, comments);
 
             let batchID = resp.data as number;
 
@@ -177,8 +177,8 @@ export class PageMethods {
      */
     async unPublishPage(pageID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/page/${pageID}/unpublish${commentsQuery(comments)}`;
-            const resp = await this._clientInstance.executeGet(apiPath, guid, this._options.token);
+            let apiPath = `${locale}/page/${pageID}/unpublish`;
+            const resp = await this._clientInstance.executeWorkflow(apiPath, guid, this._options.token, comments);
 
             let batchID = resp.data as number;
 
@@ -207,18 +207,16 @@ export class PageMethods {
      * @param locale The locale of the pages
      * @param operation The workflow operation type (Publish, Unpublish, Approve, Decline, RequestApproval)
      * @param returnBatchId Whether to return the batch ID immediately
+     * @param comments Stored on the batch, for an instance on the new data model (API v3). API v1 takes no comments on
+     *   a batch workflow call, so on a Classic instance they are not sent.
      * @returns The IDs of the processed pages
      */
-    async batchWorkflowPages(pageIDs: number[], guid: string, locale: string, operation: WorkflowOperationType, returnBatchId: boolean = false): Promise<number[]> {
+    async batchWorkflowPages(pageIDs: number[], guid: string, locale: string, operation: WorkflowOperationType, returnBatchId: boolean = false, comments: string = null): Promise<number[]> {
         try {
-            // Convert pageIDs array to comma-separated string for query parameter
-            const pageIDsParam = pageIDs.join(',');
             // Convert enum to string name for API
             const operationName = WorkflowOperationType[operation];
-            let apiPath = `${locale}/page/batch-workflow?pageIDs=${pageIDsParam}&operation=${operationName}`;
-
-            // Send empty body since IDs are in query string
-            const resp = await this._clientInstance.executePost(apiPath, guid, this._options.token, null);
+            let apiPath = `${locale}/page/batch-workflow`;
+            const resp = await this._clientInstance.executeBatchWorkflow(apiPath, guid, this._options.token, "pageIDs", pageIDs, operationName, comments);
             let batchID = resp.data as number;
 
             // If user wants batchID immediately, return it for custom polling
@@ -246,8 +244,8 @@ export class PageMethods {
      */
     async pageRequestApproval(pageID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/page/${pageID}/request-approval${commentsQuery(comments)}`;
-            const resp = await this._clientInstance.executeGet(apiPath, guid, this._options.token);
+            let apiPath = `${locale}/page/${pageID}/request-approval`;
+            const resp = await this._clientInstance.executeWorkflow(apiPath, guid, this._options.token, comments);
 
             let batchID = resp.data as number;
 
@@ -274,8 +272,8 @@ export class PageMethods {
      */
     async approvePage(pageID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/page/${pageID}/approve${commentsQuery(comments)}`;
-            const resp = await this._clientInstance.executeGet(apiPath, guid, this._options.token);
+            let apiPath = `${locale}/page/${pageID}/approve`;
+            const resp = await this._clientInstance.executeWorkflow(apiPath, guid, this._options.token, comments);
 
             let batchID = resp.data as number;
 
@@ -302,8 +300,8 @@ export class PageMethods {
      */
     async declinePage(pageID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/page/${pageID}/decline${commentsQuery(comments)}`;
-            const resp = await this._clientInstance.executeGet(apiPath, guid, this._options.token);
+            let apiPath = `${locale}/page/${pageID}/decline`;
+            const resp = await this._clientInstance.executeWorkflow(apiPath, guid, this._options.token, comments);
 
             let batchID = resp.data as number;
 

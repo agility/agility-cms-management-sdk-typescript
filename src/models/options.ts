@@ -5,7 +5,10 @@
  *   the API refuses every write (409).
  * - `v3`: the API for instances on the new data model. The API refuses every v3 call for a classic instance (409).
  *
- * Both versions have the same routes and the same request and response bodies; only the `/api/vN/` segment differs.
+ * The routes both versions have take and return the same bodies, except the workflow calls (publish, unpublish, request
+ * approval, approve and decline, on one item or page or on a batch of IDs): v3 takes a POST with a JSON body, where v1
+ * takes a GET, or a POST for a batch, with a query string. The SDK sends the right one. Some routes are on v3 only
+ * (personalization, content usage analytics, keyed variants).
  */
 export type ManagementApiVersion = "v1" | "v3";
 

@@ -695,6 +695,7 @@ Performs a batch workflow operation on multiple pages. Supports Publish, Unpubli
 | `locale` | `string` | Yes | The locale code |
 | `operation` | `WorkflowOperationType` | Yes | The workflow operation (Publish, Unpublish, Approve, Decline, RequestApproval) |
 | `returnBatchId` | `boolean` | No | If `true`, returns batch ID immediately without waiting |
+| `comments` | `string` | No | Optional comments, stored on the batch. Sent on API v3 only: API v1 (Classic instances) takes none on this call |
 
 **Returns:** `Promise<number[]>` - Array of page IDs that were processed
 

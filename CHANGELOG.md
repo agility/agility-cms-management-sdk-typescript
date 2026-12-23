@@ -6,6 +6,20 @@ All notable changes to `@agility/management-sdk`. The format follows [Keep a Cha
 
 ## [Unreleased]
 
+Needs a Management API whose v3 workflow routes are POST. An earlier v3 refuses these calls (405, or 400 for a batch), and an API that has them refuses the workflow calls 3.0.0-beta.4 sends on v3.
+
+### Breaking changes
+
+- **Workflow calls are POST in v3 (PROD-3519).** *Migration:* nothing if you use the SDK's methods; this matters only to code that calls the HTTP API directly. On v3, publish, unpublish, request approval, approve and decline are a POST with an optional `{ "comments": "..." }` body, and `item/batch-workflow` and `page/batch-workflow` take `contentIDs` or `pageIDs`, `operation` and `comments` in the body. A GET there is a 405, and any of those values in the query string is a 400. v1 is unchanged.
+
+### Changed
+
+- On v3 the workflow methods (`publishContent`, `unpublishContent`, `requestContentApproval`, `approveContent`, `declineContent`, `batchWorkflowContent`, the page equivalents and the 2.x names) send a POST with a JSON body, so comments are no longer in the URL. Their names, parameters and return values are the same. On v1 they send the same requests as before.
+
+### Added
+
+- `batchWorkflowContent` and `batchWorkflowPages` take an optional last argument, `comments`, stored on the batch. It is sent on v3 only: v1 takes no comments on a batch workflow call.
+
 ## [3.0.0-beta.4] - 2026-12-22
 
 A beta for trying these out. Needs a Management API that has v3. Entries below this one call these routes v2.

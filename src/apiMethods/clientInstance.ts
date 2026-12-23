@@ -1,6 +1,7 @@
 import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios';
 import { ManagementApiVersion, Options, RequestEvent } from "../models/options";
 import { UnsupportedApiVersionError } from "../models/exception";
+import { commentsQuery } from "../util/queryString";
 import { CLASSIC_DATA_MODEL, InstanceDataModel, dataModelCacheFor, toInstanceDataModel } from "./dataModel";
 
 /** v2 was renumbered to v3 and no longer exists on the Management API. */
@@ -9,6 +10,11 @@ function assertSupportedApiVersion(options: Options) {
         throw new UnsupportedApiVersionError(
             `apiVersion "v2" no longer exists on the Management API. Use apiVersion "v3" (or "auto", the default) for instances on the new data model.`);
     }
+}
+
+/** The comments of a v3 workflow body: `{}` when there is no comment, as `commentsQuery` leaves it out on v1. */
+function commentsBody(comments?: string | null): { comments?: string } {
+    return comments == null || comments === "" ? {} : { comments };
 }
 
 export class ClientInstance {
@@ -167,18 +173,19 @@ export class ClientInstance {
      * refused the version (a v1 write on the new data model, or a v3 call on a classic instance): the data model
      * is asked for again, and only when it now names the other version is the call sent once more on it. Nothing
      * reads the error text. Every other answer, and a 409 the data model doesn't explain, is returned or thrown as
-     * the API gave it.
+     * the API gave it. `call` is told the version it is sending on, for a call whose request differs by version; it
+     * runs again for the second send, so that request is built for the other version.
      */
-    private async send(guid: string, call: (instance: AxiosInstance) => Promise<AxiosResponse>): Promise<AxiosResponse> {
+    private async send(guid: string, call: (instance: AxiosInstance, version: ManagementApiVersion) => Promise<AxiosResponse>): Promise<AxiosResponse> {
         const version = await this.resolveApiVersion(guid);
         try {
-            return await call(this.getInstance(guid, version));
+            return await call(this.getInstance(guid, version), version);
         } catch (err) {
             if (this._options.apiVersion === "v1" || this._options.apiVersion === "v3") throw err;
             if ((err as any)?.response?.status !== 409) throw err;
             const now = await this.resolveApiVersion(guid, true);
             if (now === version) throw err;
-            return await call(this.getInstance(guid, now));
+            return await call(this.getInstance(guid, now), now);
         }
     }
 
@@ -205,6 +212,27 @@ export class ClientInstance {
     /** `config` adds axios settings to the call (an upload's progress callback, a timeout); the auth headers stay. */
     async executePost(apiPath: string, guid: string, token: string, data: any, config?: AxiosRequestConfig) {
         return await this.send(guid, (instance) => instance.post(apiPath, data, { ...config, headers: { ...(config?.headers as any), ...this.headers(token) } }));
+    }
+
+    /**
+     * A workflow call on one content item or page (publish, unpublish, request approval, approve, decline). On v3 it
+     * is a POST with `{ comments }` in the body; on v1 it is a GET with `?comments=`. No comment sends none on either.
+     */
+    async executeWorkflow(apiPath: string, guid: string, token: string, comments?: string | null) {
+        return await this.send(guid, (instance, version) => version === "v1"
+            ? instance.get(`${apiPath}${commentsQuery(comments)}`, { headers: this.headers(token) })
+            : instance.post(apiPath, commentsBody(comments), { headers: this.headers(token) }));
+    }
+
+    /**
+     * A workflow call on several content items or pages: a POST on both versions. On v3 the IDs, the operation and
+     * the comments are in the body; on v1 the IDs and the operation are in the query string, and the comments are
+     * not sent, because v1 doesn't take any there.
+     */
+    async executeBatchWorkflow(apiPath: string, guid: string, token: string, idsName: "contentIDs" | "pageIDs", ids: number[], operation: string, comments?: string | null) {
+        return await this.send(guid, (instance, version) => version === "v1"
+            ? instance.post(`${apiPath}?${idsName}=${ids.join(',')}&operation=${operation}`, null, { headers: this.headers(token) })
+            : instance.post(apiPath, { [idsName]: ids, operation, ...commentsBody(comments) }, { headers: this.headers(token) }));
     }
 
     /**
