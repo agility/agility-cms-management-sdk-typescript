@@ -4,7 +4,7 @@ All notable changes to `@agility/management-sdk`. The format follows [Keep a Cha
 
 **Major versions follow the Fetch SDK (`@agility/content-fetch`):** 2.x is for instances on the Classic data model, 3.x is for the new data model and also works on Classic. See "Which version to use" in the README.
 
-## [Unreleased]
+## [3.0.0-beta.5] - 2026-12-23
 
 Needs a Management API whose v3 workflow routes are POST and whose v3 deletes take their comments in the body. An earlier v3 refuses the workflow calls (405, or 400 for a batch), and an API that has them refuses the workflow calls 3.0.0-beta.4 sends on v3, and its deletes with a comment.
 
