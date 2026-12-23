@@ -6,15 +6,15 @@ All notable changes to `@agility/management-sdk`. The format follows [Keep a Cha
 
 ## [Unreleased]
 
-Needs a Management API whose v3 workflow routes are POST. An earlier v3 refuses these calls (405, or 400 for a batch), and an API that has them refuses the workflow calls 3.0.0-beta.4 sends on v3.
+Needs a Management API whose v3 workflow routes are POST and whose v3 deletes take their comments in the body. An earlier v3 refuses the workflow calls (405, or 400 for a batch), and an API that has them refuses the workflow calls 3.0.0-beta.4 sends on v3, and its deletes with a comment.
 
 ### Breaking changes
 
-- **Workflow calls are POST in v3 (PROD-3519).** *Migration:* nothing if you use the SDK's methods; this matters only to code that calls the HTTP API directly. On v3, publish, unpublish, request approval, approve and decline are a POST with an optional `{ "comments": "..." }` body, and `item/batch-workflow` and `page/batch-workflow` take `contentIDs` or `pageIDs`, `operation` and `comments` in the body. A GET there is a 405, and any of those values in the query string is a 400. v1 is unchanged.
+- **Workflow calls are POST in v3, and workflow and delete comments are sent in the body (PROD-3519).** *Migration:* nothing if you use the SDK's methods; this matters only to code that calls the HTTP API directly. On v3, publish, unpublish, request approval, approve and decline are a POST with an optional `{ "comments": "..." }` body, and `item/batch-workflow` and `page/batch-workflow` take `contentIDs` or `pageIDs`, `operation` and `comments` in the body. A GET there is a 405. `DELETE item/{contentID}` and `DELETE page/{id}` take the same optional `{ "comments": "..." }` body. Any of those values in the query string is a 400. v1 is unchanged.
 
 ### Changed
 
-- On v3 the workflow methods (`publishContent`, `unpublishContent`, `requestContentApproval`, `approveContent`, `declineContent`, `batchWorkflowContent`, the page equivalents and the 2.x names) send a POST with a JSON body, so comments are no longer in the URL. Their names, parameters and return values are the same. On v1 they send the same requests as before.
+- On v3 the workflow methods (`publishContent`, `unpublishContent`, `requestContentApproval`, `approveContent`, `declineContent`, `batchWorkflowContent`, the page equivalents and the 2.x names) send a POST with a JSON body, and `deleteContent` and `deletePage` send their comment in the DELETE's JSON body, so comments are no longer in the URL. Their names, parameters and return values are the same. On v1 they send the same requests as before.
 
 ### Added
 

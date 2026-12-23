@@ -225,6 +225,16 @@ export class ClientInstance {
     }
 
     /**
+     * Deletes one content item or page. On v3 the comment is `{ comments }` in the DELETE's JSON body; on v1 it is
+     * `?comments=` and there is no body. No comment sends none on either (`{}` on v3, as in `executeWorkflow`).
+     */
+    async executeDeleteWithComments(apiPath: string, guid: string, token: string, comments?: string | null) {
+        return await this.send(guid, (instance, version) => version === "v1"
+            ? instance.delete(`${apiPath}${commentsQuery(comments)}`, { headers: this.headers(token) })
+            : instance.delete(apiPath, { headers: { ...this.headers(token), 'Content-Type': 'application/json' }, data: commentsBody(comments) }));
+    }
+
+    /**
      * A workflow call on several content items or pages: a POST on both versions. On v3 the IDs, the operation and
      * the comments are in the body; on v1 the IDs and the operation are in the query string, and the comments are
      * not sent, because v1 doesn't take any there.

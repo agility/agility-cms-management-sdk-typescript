@@ -7,7 +7,8 @@
  *
  * The routes both versions have take and return the same bodies, except the workflow calls (publish, unpublish, request
  * approval, approve and decline, on one item or page or on a batch of IDs): v3 takes a POST with a JSON body, where v1
- * takes a GET, or a POST for a batch, with a query string. The SDK sends the right one. Some routes are on v3 only
+ * takes a GET, or a POST for a batch, with a query string. The comments of a content item or page DELETE are in a JSON
+ * body on v3 too, and in the query string on v1. The SDK sends the right one. Some routes are on v3 only
  * (personalization, content usage analytics, keyed variants).
  */
 export type ManagementApiVersion = "v1" | "v3";

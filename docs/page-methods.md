@@ -631,20 +631,23 @@ for (let i = order.length - 1; i >= 0; i--) {
 
 ### deletePage
 
-Deletes a page by its ID.
+Deletes a page in a locale through the batch workflow system.
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `pageID` | `number` | Yes | The page ID to delete |
 | `guid` | `string` | Yes | Current website GUID |
+| `locale` | `string` | Yes | The locale code |
+| `comments` | `string` | No | Optional comments for the deletion, stored on the batch. Sent in the request body on API v3, in the query string on API v1 |
+| `returnBatchId` | `boolean` | No | If `true`, returns batch ID immediately without waiting |
 
-**Returns:** `string` - Confirmation message of successful deletion
+**Returns:** `Promise<number[]>` - Array of page IDs that were deleted, or `[batchID]` if `returnBatchId` is true
 
 **Usage Example:**
 ```typescript
 try {
-    const result = await apiClient.pageMethods.deletePage(123, guid);
-    console.log(result); // "Page deleted successfully"
+    const deletedIds = await apiClient.pageMethods.deletePage(123, guid, 'en-us', 'Replaced by the new page');
+    console.log('Deleted page IDs:', deletedIds);
 } catch (error) {
     if (error.message.includes('has children')) {
         console.log('Cannot delete page: has child pages');
@@ -667,7 +670,7 @@ const safeDeletePage = async (pageID) => {
         }
         
         // Perform deletion
-        await apiClient.pageMethods.deletePage(pageID, guid);
+        await apiClient.pageMethods.deletePage(pageID, guid, 'en-us');
         console.log('Page deleted successfully');
         return true;
     } catch (error) {

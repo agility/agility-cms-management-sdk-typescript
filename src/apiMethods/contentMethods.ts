@@ -4,7 +4,6 @@ import { ContentItem, ContentList, ItemVariantUpsertBody, ItemVariantChangeResul
 import { ListItemOrderResult } from "../models/listItemOrderResult";
 import { BatchMethods } from "./batchMethods";
 import { Exception } from "../models/exception";
-import { commentsQuery } from "../util/queryString";
 import { BatchFailedException } from "../models/batchFailedException";
 import { ContentListFilterModel } from "../models/contentListFilterModel";
 import { ContentItemHistory } from "../models/contentItemHistory";
@@ -227,8 +226,8 @@ export class ContentMethods {
      */
     async deleteContent(contentID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/item/${contentID}${commentsQuery(comments)}`;
-            const resp = await this._clientInstance.executeDelete(apiPath, guid, this._options.token);
+            let apiPath = `${locale}/item/${contentID}`;
+            const resp = await this._clientInstance.executeDeleteWithComments(apiPath, guid, this._options.token, comments);
 
             let batchID = resp.data as number;
             

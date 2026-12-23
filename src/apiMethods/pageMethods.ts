@@ -4,7 +4,6 @@ import { PageItem, PageVariantUpsertBody, PageVariantChangeResult } from "../mod
 import { Sitemap } from "../models/sitemap";
 import { BatchMethods } from "./batchMethods";
 import { Exception } from "../models/exception";
-import { commentsQuery } from "../util/queryString";
 import { BatchFailedException } from "../models/batchFailedException";
 import { PageModel } from "../models/pageModel";
 import { ContentSectionDefinition } from "../models/contentSectionDefinition";
@@ -328,8 +327,8 @@ export class PageMethods {
      */
     async deletePage(pageID: number, guid: string, locale: string, comments: string = null, returnBatchId: boolean = false): Promise<number[]> {
         try {
-            let apiPath = `${locale}/page/${pageID}${commentsQuery(comments)}`;
-            const resp = await this._clientInstance.executeDelete(apiPath, guid, this._options.token);
+            let apiPath = `${locale}/page/${pageID}`;
+            const resp = await this._clientInstance.executeDeleteWithComments(apiPath, guid, this._options.token, comments);
 
             let batchID = resp.data as number;
 

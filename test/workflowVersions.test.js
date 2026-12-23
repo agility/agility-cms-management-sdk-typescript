@@ -1,5 +1,5 @@
 // The workflow calls on each API version: v3 takes a POST with a JSON body, v1 a GET (a POST for a batch) with a
-// query string. Run with `npm test` (builds first, then runs against dist/).
+// query string. A delete is a DELETE on both, with its comment in the body on v3. Run with `npm test` (builds first, then runs against dist/).
 const { test, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
@@ -82,20 +82,21 @@ const single = [
 
 /** One case per method: how to call it, and its request on each version. */
 const cases = [];
-for (const [group, method, kind, verb] of single) {
-    const path = `en-us/${kind}/5/${verb}`;
+for (const [group, method, kind, verb] of [...single, ["contentMethods", "deleteContent", "item"], ["pageMethods", "deletePage", "page"]]) {
+    const path = verb ? `en-us/${kind}/5/${verb}` : `en-us/${kind}/5`;
+    const [v1Method, v3Method] = verb ? ["GET", "POST"] : ["DELETE", "DELETE"];
     cases.push({
         name: `${method} with a comment`,
         call: (c) => c[group][method](5, GUID, "en-us", "a & b?", true),
-        v1: { method: "GET", path, query: "?comments=a%20%26%20b%3F" },
-        v3: { method: "POST", path, body: { comments: "a & b?" } },
+        v1: { method: v1Method, path, query: "?comments=a%20%26%20b%3F" },
+        v3: { method: v3Method, path, body: { comments: "a & b?" } },
     });
     for (const none of [null, undefined, ""]) {
         cases.push({
             name: `${method} with ${JSON.stringify(none)} for a comment`,
             call: (c) => c[group][method](5, GUID, "en-us", none, true),
-            v1: { method: "GET", path },
-            v3: { method: "POST", path, body: {} },
+            v1: { method: v1Method, path },
+            v3: { method: v3Method, path, body: {} },
         });
     }
 }
