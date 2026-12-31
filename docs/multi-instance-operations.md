@@ -54,8 +54,9 @@ async function createContentAcrossInstances(
     instances: InstanceConfig[],
     contentData: any
 ): Promise<ContentCreationResult[]> {
-    const apiClient = new mgmtApi.ApiClient();
-    await apiClient.auth();
+    const options = new mgmtApi.Options();
+    options.token = process.env.AGILITY_API_TOKEN;
+    const apiClient = new mgmtApi.ApiClient(options);
     
     const results: ContentCreationResult[] = [];
     
@@ -123,8 +124,9 @@ async function createContentParallel(
     instances: InstanceConfig[],
     contentData: any
 ): Promise<ContentCreationResult[]> {
-    const apiClient = new mgmtApi.ApiClient();
-    await apiClient.auth();
+    const options = new mgmtApi.Options();
+    options.token = process.env.AGILITY_API_TOKEN;
+    const apiClient = new mgmtApi.ApiClient(options);
     
     // Create array of all instance/locale combinations
     const operations = instances.flatMap(instance =>
