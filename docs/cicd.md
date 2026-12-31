@@ -16,7 +16,7 @@ This guide covers using the Agility CMS Management SDK in automated environments
 
 ## Overview
 
-In automated environments, the interactive OAuth flow isn't practical. Instead, you'll use **access tokens** directly. This approach is ideal for:
+In automated environments, the interactive OAuth flow isn't practical. Use a **[Personal Access Token](./auth.md#personal-access-tokens)** instead. It lasts up to two years and acts as the user who created it, so that user needs access to every instance your job calls. This approach is ideal for:
 
 - **CI/CD Pipelines** - Automated content deployment
 - **Serverless Functions** - Event-triggered content operations
@@ -38,7 +38,6 @@ const options = new mgmtApi.Options();
 options.token = process.env.AGILITY_API_TOKEN;
 
 const apiClient = new mgmtApi.ApiClient(options);
-// Token is automatically stored in keytar for consistency
 
 // Ready to use immediately
 const guid = process.env.AGILITY_GUID;
@@ -46,21 +45,6 @@ const locale = 'en-us';
 
 const contentItem = await apiClient.contentMethods.getContentItem(22, guid, locale);
 console.log('Content retrieved:', contentItem.fields.title);
-```
-
-### Using setToken Method
-
-```typescript
-import * as mgmtApi from '@agility/management-sdk';
-
-// Initialize without token
-const apiClient = new mgmtApi.ApiClient();
-
-// Set token programmatically
-await apiClient.setToken(process.env.AGILITY_API_TOKEN);
-
-// Ready to use
-const content = await apiClient.contentMethods.getContentList(guid, locale);
 ```
 
 ---
